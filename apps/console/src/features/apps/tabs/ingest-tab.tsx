@@ -14,7 +14,6 @@ import {
   StatusBadge,
   useToast,
 } from "@/design-system";
-import type { CodeTab } from "@/design-system";
 import { getApiBase } from "@/api/client";
 import {
   getListIngestKeysQueryKey,
@@ -26,26 +25,10 @@ import {
 } from "@/orion-sdk";
 import { formatDate } from "@/utils/date";
 import { agoShort } from "../app-format";
+import { endpoints, sendSnippets } from "../connect/snippets";
 import { KeyRevealDialog, NewKeyDialog } from "../dialogs/key-dialogs";
 
 const COLUMNS = "minmax(0,1.2fr) 110px 90px 90px 150px";
-
-const snippets = (origin: string, app: string): CodeTab[] => [
-  {
-    id: "curl",
-    label: "curl",
-    code: `curl -X POST ${origin}/v1/ingest/logs \\
-  -H "Authorization: Bearer $ORION_KEY" \\
-  -d '{"event":"payment.failed","severity":"error","body":"upstream 502"}'`,
-  },
-  {
-    id: "otel",
-    label: "OpenTelemetry",
-    code: `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=${origin}/v1/ingest/otlp/v1/logs
-OTEL_EXPORTER_OTLP_LOGS_HEADERS=Authorization=Bearer $ORION_KEY
-OTEL_SERVICE_NAME=${app}`,
-  },
-];
 
 export const IngestTab = ({ appId, appName }: { appId: string; appName: string }) => {
   const toast = useToast();
@@ -92,11 +75,6 @@ export const IngestTab = ({ appId, appName }: { appId: string; appName: string }
     toast.add({ title: `${label} copied` });
   };
   const list = keys.data?.keys ?? [];
-  const endpoints = [
-    { label: "Native JSON", value: `POST ${origin}/v1/ingest/logs` },
-    { label: "OpenTelemetry", value: `POST ${origin}/v1/ingest/otlp/v1/logs` },
-  ];
-
   return (
     <div className="flex flex-col gap-3.5">
       <FieldPanel
@@ -180,28 +158,43 @@ export const IngestTab = ({ appId, appName }: { appId: string; appName: string }
           )
         )}
       </FieldPanel>
-      <FieldPanel compact title="Endpoints" aside="Use the one your app already speaks">
+      <FieldPanel
+        compact
+        title="Endpoints"
+        aside="One key sends logs, metrics and traces. Use the address your app already speaks"
+      >
         <RaisedCard>
-          {endpoints.map((endpoint) => (
+          {endpoints(origin).map((endpoint) => (
             <div
               key={endpoint.label}
               className="grid min-h-[42px] grid-cols-[170px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line-soft px-3.5 py-1.5 text-[13px] first:border-t-0"
             >
               <b className="font-medium">{endpoint.label}</b>
-              <span className="truncate font-mono text-xs text-quiet">{endpoint.value}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => copy(endpoint.value, "Endpoint")}
-              >
+              <span className="min-w-0">
+                <span className="block truncate font-mono text-xs text-quiet">
+                  {endpoint.method ? `${endpoint.method} ` : ""}
+                  {endpoint.url}
+                </span>
+                {endpoint.hint && (
+                  <span className="block truncate text-[11.5px] text-faint">{endpoint.hint}</span>
+                )}
+              </span>
+              <Button size="sm" variant="secondary" onClick={() => copy(endpoint.url, "Endpoint")}>
                 Copy
               </Button>
             </div>
           ))}
         </RaisedCard>
       </FieldPanel>
-      <FieldPanel title="Send a test log" aside="Run it on your app's host, or send one from here">
-        <CodeTabs aria-label="Test log" tabs={snippets(origin, appName)} />
+      <FieldPanel title="Send data" aside="Run it on your app's host, or send a test log from here">
+        <CodeTabs
+          aria-label="Send data"
+          tabs={sendSnippets(
+            origin,
+            appName,
+            '{"event":"payment.failed","severity":"error","body":"upstream 502"}',
+          )}
+        />
         <div className="mt-3 flex gap-2">
           <Button size="sm" disabled={test.isPending} onClick={() => test.mutate({ id: appId })}>
             Send a test log now

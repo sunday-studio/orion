@@ -26,7 +26,7 @@ import {
   useSendAppTestLog,
 } from "@/orion-sdk";
 import { toZoned } from "@/utils/date";
-import { logSnippets } from "./snippets";
+import { sendSnippets } from "./snippets";
 
 type Step = "create" | "key" | "waiting" | "received";
 
@@ -200,8 +200,11 @@ export const ConnectAppPage = () => {
                 </Button>
               </div>
             </FieldPanel>
-            <FieldPanel title="Send a log" aside="Use what your app already speaks">
-              <CodeTabs aria-label="Language" tabs={logSnippets(origin)} />
+            <FieldPanel
+              title="Send data"
+              aside="Logs, metrics and traces: use what your app already speaks"
+            >
+              <CodeTabs aria-label="Language" tabs={sendSnippets(origin, appName)} />
             </FieldPanel>
             <div className="flex justify-center">
               <Button onClick={() => setStep("waiting")}>I sent one</Button>
