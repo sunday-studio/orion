@@ -24,7 +24,7 @@ The three must be set together. With `ORION_REQUIRE_FRONTEND_AUTH=true` (the Com
 | `ORION_OTLP_GRPC_ADDR` | empty (off) | API | Turns on the OTLP/gRPC receiver for logs, metrics and traces, for example `:4317`. It takes the same app ingest keys, limits and rate limits as OTLP/HTTP, and the port is not covered by `ORION_LISTEN_HOST` or the loopback rule above. The receiver is plaintext: terminate TLS in front of it and do not expose the port publicly without that. In Docker, `deploy/docker-compose.otlp-grpc.yml` sets it and publishes the port. See [OTLP over gRPC](../otlp-grpc.md). |
 | `ORION_REQUIRE_FRONTEND_AUTH` | `false` (`true` in Compose) | both | Refuse to start unless sign-in is configured and strong. |
 | `ORION_ALLOW_INSECURE_NO_AUTH` | `false` | API | Run with every admin route open. Loopback only. For local experiments. |
-| `ORION_SESSION_HOURS` | `12` | API | How long a Console sign-in lasts. |
+| `ORION_SESSION_HOURS` | `168` | API | How long a Console sign-in lasts. |
 | `ORION_TRUSTED_PROXIES` | empty | API | Comma-separated proxy addresses whose `X-Forwarded-For` Core trusts. Set it behind a reverse proxy, otherwise rate limits see the proxy. |
 | `ORION_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | API | Browser origins allowed to call the API. The bundled Console is same-origin and needs none. |
 | `ORION_ENABLE_SWAGGER` | `false` | API | Serve the Swagger UI. |

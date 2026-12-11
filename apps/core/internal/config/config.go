@@ -138,7 +138,7 @@ func Load() *Config {
 		PublicStatusSubscriberSecret:   getEnv("ORION_PUBLIC_STATUS_SUBSCRIBER_SECRET", ""),
 		StatusPagesCNAMETarget:         strings.ToLower(strings.TrimSpace(getEnv("ORION_STATUS_PAGES_CNAME_TARGET", ""))),
 		PublicURL:                      strings.TrimRight(strings.TrimSpace(os.Getenv("ORION_PUBLIC_URL")), "/"),
-		SessionHours:                   max(getEnvInt("ORION_SESSION_HOURS", 12), 1),
+		SessionHours:                   max(getEnvInt("ORION_SESSION_HOURS", 168), 1),
 		AlertSMTPHost:                  getEnv("ORION_ALERT_SMTP_HOST", ""),
 		AlertSMTPPort:                  getEnvInt("ORION_ALERT_SMTP_PORT", 587),
 		AlertSMTPUsername:              getEnv("ORION_ALERT_SMTP_USERNAME", ""),

@@ -83,7 +83,7 @@ export const SecurityTab = () => {
                 <b className="font-medium">{signIn?.username ?? "admin"}</b>
               </SettingRow>
               <SettingRow label="Session length" detail="Signed out after">
-                <b className="font-medium">{signIn?.session_hours ?? 12} hours</b>
+                <b className="font-medium">{signIn?.session_hours ?? 168} hours</b>
               </SettingRow>
             </RaisedCard>
           </SettingsSection>
