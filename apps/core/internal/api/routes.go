@@ -38,6 +38,7 @@ type Server struct {
 	archiveService               *service.ArchiveService
 	workerDiagnosticsService     *service.WorkerDiagnosticsService
 	runtimeDiagnosticsService    *service.RuntimeDiagnosticsService
+	selfMonitor                  *service.SelfMonitorService
 	loginLimiter                 *RateLimiter
 	registerLimiter              *RateLimiter
 	testRunLimiter               *RateLimiter

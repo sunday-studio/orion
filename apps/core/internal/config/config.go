@@ -78,6 +78,11 @@ type Config struct {
 	AlertSMTPFrom     string
 	AlertSMTPTLS      string // starttls | tls | none
 	AlertEmailSecret  string
+
+	// Core data-directory disk alert levels (see SelfMonitorService); 0 disables a level.
+	DiskWarnPercent     int
+	DiskCriticalPercent int
+	DiskMinFreeMB       int
 }
 
 // Load reads configuration from environment variables.
@@ -120,6 +125,9 @@ func Load() *Config {
 		InternalLogRetentionDays:       getEnvInt("ORION_INTERNAL_LOG_RETENTION_DAYS", 7),
 		InternalLogMaxStorageMB:        getEnvInt("ORION_INTERNAL_LOG_MAX_STORAGE_MB", 200),
 		DeadManURL:                     strings.TrimSpace(os.Getenv("ORION_DEADMAN_URL")),
+		DiskWarnPercent:                getEnvInt("ORION_DISK_WARN_PERCENT", 80),
+		DiskCriticalPercent:            getEnvInt("ORION_DISK_CRITICAL_PERCENT", 90),
+		DiskMinFreeMB:                  getEnvInt("ORION_DISK_MIN_FREE_MB", 500),
 		RegisterRateLimitPerMinute:     getEnvInt("ORION_REGISTER_RATE_LIMIT_PER_MINUTE", 30),
 		LoginRateLimitAttempts:         getEnvInt("ORION_LOGIN_RATE_LIMIT_ATTEMPTS", 5),
 		LoginRateLimitWindowSecs:       getEnvInt("ORION_LOGIN_RATE_LIMIT_WINDOW_SECONDS", 60),
@@ -284,6 +292,12 @@ func (c *Config) Validate() error {
 	}
 	if c.CoreWorkerStaleSeconds <= 0 {
 		return &ValidationError{Msg: "ORION_WORKER_STALE_SECONDS must be > 0"}
+	}
+	if c.DiskWarnPercent < 0 || c.DiskWarnPercent > 100 || c.DiskCriticalPercent < 0 || c.DiskCriticalPercent > 100 || c.DiskMinFreeMB < 0 {
+		return &ValidationError{Msg: "ORION_DISK_WARN_PERCENT and ORION_DISK_CRITICAL_PERCENT must be between 0 and 100 and ORION_DISK_MIN_FREE_MB must be >= 0 (0 disables a level)"}
+	}
+	if c.DiskWarnPercent > 0 && c.DiskCriticalPercent > 0 && c.DiskWarnPercent >= c.DiskCriticalPercent {
+		return &ValidationError{Msg: "ORION_DISK_WARN_PERCENT must be lower than ORION_DISK_CRITICAL_PERCENT"}
 	}
 	if c.DataLifecycleSchedulerSeconds <= 0 {
 		return &ValidationError{Msg: "ORION_DATA_LIFECYCLE_SCHEDULER_SECONDS must be > 0"}

@@ -63,6 +63,11 @@ func (s *Server) RuntimeDiagnostics() *service.RuntimeDiagnosticsService {
 	return s.runtimeDiagnosticsService
 }
 
+// SetSelfMonitor lets GET /v1/diagnostics/core report the self-monitor's state.
+func (s *Server) SetSelfMonitor(selfMonitor *service.SelfMonitorService) {
+	s.selfMonitor = selfMonitor
+}
+
 // Handler returns the HTTP handler for in-process embedding (the soak harness and tests).
 func (s *Server) Handler() http.Handler {
 	return s.router

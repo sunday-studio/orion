@@ -167,12 +167,12 @@ func (s *Server) getCoreWorkerDiagnostics(c *gin.Context) {
 
 // getCoreDiagnostics retrieves Core runtime ingestion and SQLite diagnostics.
 // @Summary      Get Core diagnostics
-// @Description  Get Core runtime request, ingestion, report write, incident reconciliation, SQLite, and slow-operation diagnostics
+// @Description  Get Core runtime request, ingestion, report write, incident reconciliation, SQLite, and slow-operation diagnostics, plus data-directory disk usage and self-monitor state
 // @Tags         health
 // @Accept       json
 // @Produce      json
 // @ID           getCoreDiagnostics
-// @Success      200  {object}  utils.APIResponse{data=object{api=object,metrics=service.RuntimeDiagnosticsSnapshot}}
+// @Success      200  {object}  utils.APIResponse{data=object{api=object,metrics=service.RuntimeDiagnosticsSnapshot,disk=service.DiskStatus,self_monitor=service.SelfMonitorStatus}}
 // @Failure      500  {object}  utils.APIResponse
 // @Router       /v1/diagnostics/core [get]
 func (s *Server) getCoreDiagnostics(c *gin.Context) {
@@ -182,13 +182,21 @@ func (s *Server) getCoreDiagnostics(c *gin.Context) {
 		return
 	}
 
-	utils.SuccessResponse(c, 200, "Core diagnostics retrieved successfully", gin.H{
+	data := gin.H{
 		"api": gin.H{
 			"status":  "healthy",
 			"service": "orion-core",
 		},
 		"metrics": metrics,
-	})
+	}
+	// disk is omitted when statfs is unavailable; self_monitor when no self-monitor runs in this process.
+	if usage, err := service.ReadDiskUsage(s.cfg.DataDir); err == nil {
+		data["disk"] = service.EvaluateDisk(usage, s.cfg)
+	}
+	if s.selfMonitor != nil {
+		data["self_monitor"] = s.selfMonitor.Status()
+	}
+	utils.SuccessResponse(c, 200, "Core diagnostics retrieved successfully", data)
 }
 
 // getHealthIssues retrieves all health issues in the system

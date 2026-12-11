@@ -35,6 +35,9 @@ The three must be set together. With `ORION_REQUIRE_FRONTEND_AUTH=true` (the Com
 | `ORION_ENROLLMENT_TOKEN` | empty | API | Shared registration secret for nodes. Empty means any caller that can reach `/v1/register` may register a node (rate limited). Set it, or only hand out the Console's one-time Add server commands, on any Core that is reachable from the internet. A token saved in Settings wins over this variable. |
 | `ORION_PUBLIC_URL` | empty | both | The address nodes and email links use to reach Core, for example `https://orion.example.com`. Also settable in Settings, where it wins. Needed for Add server commands and email links on anything but `localhost`. |
 | `ORION_DEADMAN_URL` | empty | API | A URL (healthchecks.io style) Core pings on a timer while it runs, so an outside service alerts you when the pings stop. |
+| `ORION_DISK_WARN_PERCENT` | `80` | API | Core checks free space on `ORION_DATA_DIR` every 30 seconds. At or above this used percentage the system monitor "Core storage" goes Degraded, opens an incident and pages. `0` disables this level. |
+| `ORION_DISK_CRITICAL_PERCENT` | `90` | API | At or above this used percentage "Core storage" goes Down. Must be higher than the warn level. `0` disables this level. |
+| `ORION_DISK_MIN_FREE_MB` | `500` | API | Free-space floor for small disks: below this many MB free, "Core storage" is Down whatever the percentage. `0` disables the floor. |
 | `ORION_DB_LOG_LEVEL` | `warn` | both | SQL logging: `silent`, `error`, `warn` (slow queries and errors) or `info`. Values are never logged. |
 
 ## Worker and monitors
