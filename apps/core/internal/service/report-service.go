@@ -167,7 +167,7 @@ func (s *ReportService) StoreNodeReport(nodeID string, payload NodeReportPayload
 	writeStarted := time.Now()
 	if err := s.db.Create(&nodeReport).Omit("Node").Error; err != nil {
 		s.diagnostics.RecordReportWrite("node", time.Since(writeStarted), err)
-		s.logger.Error("Failed to store node report", "error", err)
+		s.logger.ErrorEvery("store-node-report-service", "Failed to store node report", "error", err)
 		return nil, err
 	}
 	s.diagnostics.RecordReportWrite("node", time.Since(writeStarted), nil)

@@ -45,8 +45,10 @@ type Config struct {
 	LogsQueueMax                   int
 	LogsAppRatePerSecond           int
 	// InternalLogRetentionDays and InternalLogMaxStorageMB bound Core's own recorded log lines.
-	InternalLogRetentionDays     int
-	InternalLogMaxStorageMB      int
+	InternalLogRetentionDays int
+	InternalLogMaxStorageMB  int
+	// MigrationBackupsKeep is how many pre-migration orion.db backups to retain (0 disables them).
+	MigrationBackupsKeep         int
 	DeadManURL                   string
 	RegisterRateLimitPerMinute   int
 	LoginRateLimitAttempts       int
@@ -119,6 +121,7 @@ func Load() *Config {
 		LogsAppRatePerSecond:           getEnvInt("ORION_LOGS_APP_RATE_PER_SECOND", 1000),
 		InternalLogRetentionDays:       getEnvInt("ORION_INTERNAL_LOG_RETENTION_DAYS", 7),
 		InternalLogMaxStorageMB:        getEnvInt("ORION_INTERNAL_LOG_MAX_STORAGE_MB", 200),
+		MigrationBackupsKeep:           max(getEnvInt("ORION_MIGRATION_BACKUPS_KEEP", 1), 0),
 		DeadManURL:                     strings.TrimSpace(os.Getenv("ORION_DEADMAN_URL")),
 		RegisterRateLimitPerMinute:     getEnvInt("ORION_REGISTER_RATE_LIMIT_PER_MINUTE", 30),
 		LoginRateLimitAttempts:         getEnvInt("ORION_LOGIN_RATE_LIMIT_ATTEMPTS", 5),

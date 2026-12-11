@@ -31,7 +31,7 @@ func OpenMigratedDatabase(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("initialize database: %w", err)
 	}
 
-	if err := db.Migrate(database); err != nil {
+	if err := db.MigrateWithBackupsKeep(database, cfg.MigrationBackupsKeep); err != nil {
 		return nil, fmt.Errorf("run database migrations: %w", err)
 	}
 	if _, err := service.MigrateLegacyNodeTokens(database, utils.NewLogger()); err != nil {

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"orion/core/internal/utils"
+
 	"gorm.io/gorm/logger"
 )
 
@@ -37,7 +39,10 @@ func sqliteDSN(dbPath string) string {
 // default level only slow queries and errors are logged, so secrets (webhook
 // signing keys, token hashes, subscriber emails, report payloads) stay out of logs.
 func newGormLogger(level string) logger.Interface {
-	return newGormLoggerWithWriter(log.New(os.Stdout, "\r\n", log.LstdFlags), level)
+	return newGormLoggerWithWriter(&throttledGormWriter{
+		next:     log.New(os.Stdout, "\r\n", log.LstdFlags),
+		throttle: utils.NewLogThrottle(time.Minute),
+	}, level)
 }
 
 func newGormLoggerWithWriter(w logger.Writer, level string) logger.Interface {

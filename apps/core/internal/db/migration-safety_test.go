@@ -109,8 +109,8 @@ func TestPendingMigrationOnExistingDatabaseIsBackedUp(t *testing.T) {
 		time.Sleep(1100 * time.Millisecond) // timestamped names are per second
 	}
 	found := backups()
-	if len(found) != keepMigrationBackups {
-		t.Fatalf("backups kept = %d, want %d", len(found), keepMigrationBackups)
+	if len(found) != DefaultMigrationBackupsKeep {
+		t.Fatalf("backups kept = %d, want %d", len(found), DefaultMigrationBackupsKeep)
 	}
 	info, _ := os.Stat(found[0])
 	if info.Mode().Perm() != 0o600 || info.Size() == 0 {

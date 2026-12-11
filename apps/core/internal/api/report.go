@@ -78,7 +78,7 @@ func (s *Server) receiveNodeReport(c *gin.Context) {
 	nodeReportID, err := s.reportService.StoreNodeReport(nodeID.(string), payloadData)
 	if err != nil {
 		ingestionErr = err
-		s.logger.Error("Failed to store node report", "error", err)
+		s.logger.ErrorEvery("store-node-report-api", "Failed to store node report", "error", err)
 		utils.InternalError(c, "Failed to store node report", err)
 		return
 	}

@@ -19,6 +19,7 @@ You need:
 - For each machine you want to watch: Linux or macOS, `curl`, and root or `sudo` access (or use the
   per-user install, see [Node install and upgrade](deployment/node-install-upgrade.md)).
 - The machines you watch must be able to reach Core's address over HTTP or HTTPS.
+- At least 20 GB of free disk on the Core machine; see [Disk space and sizing](deployment/core-docker.md#disk-space-and-sizing).
 
 ## 1. Start Core
 

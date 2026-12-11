@@ -259,6 +259,33 @@ This includes:
 
 Backups should include the Docker volume. See [SQLite backup and restore](../sqlite-backup-restore.md).
 
+## Disk space and sizing
+
+Plan for **at least 20 GB of free disk for Core**, and more if apps send a lot of logs or traces. A 10 GB host
+is too small: the database files, a pre-migration backup that is as large as `orion.db` (300 to 600 MB in
+practice) and Docker's own image and log storage compete for the same disk, and when the disk fills Core can
+no longer write to SQLite (reports fail with `database or disk is full`).
+
+What grows, all under the `orion-data` volume (`$ORION_DATA_DIR`):
+
+| What | Grows with | Bounded by |
+|---|---|---|
+| `logs.db` | Product log lines from apps | `retention_days` per app (14 by default) and the optional per-app `max_storage_mb` (0 means no cap) |
+| `traces.db` | Spans from apps over OpenTelemetry | `trace_retention_days` (7 by default) |
+| `orion.db` | Node and monitor reports, incidents, alerts, audit events | The data lifecycle settings, for example `raw_report_hot_days` and the `*_retention_days` values |
+| `metrics.db` | Resource and app metric history | `metric_sample_retention_days` (7) and `metric_rollup_retention_days` (90) |
+| `backups/` | One copy of `orion.db` before each upgrade that migrates the database | `ORION_MIGRATION_BACKUPS_KEEP` (default 1, `0` turns them off). Core skips the backup, with a warning, if the disk has less free space than the database |
+| Core's own log lines | Core's internal logs, stored in `logs.db` | `ORION_INTERNAL_LOG_RETENTION_DAYS` (7) and `ORION_INTERNAL_LOG_MAX_STORAGE_MB` (200) |
+
+The retention windows are set in Console under Settings or with `PUT /v1/settings/data-lifecycle`; the
+per-app windows and caps are on each app. See [SQLite backup and restore](../sqlite-backup-restore.md) for the
+retention details. The shipped compose files cap each container's Docker log at 3 files of 10 MB. If you run
+your own compose file, add the same `logging` block or Docker keeps the log without limit.
+
+Databases created before `auto_vacuum=INCREMENTAL` do not return space to the disk after pruning. If
+`GET /v1/diagnostics/core` reports `sqlite.auto_vacuum: "none"`, run the one-off conversion described under
+[Retention and disk space](../sqlite-backup-restore.md#retention-and-disk-space).
+
 ## Server Connection URL
 
 Servers need a stable `core_url` that points at this Core deployment.

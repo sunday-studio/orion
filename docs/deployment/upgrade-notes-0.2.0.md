@@ -30,7 +30,7 @@ ORION_CORE_IMAGE=ghcr.io/sunday-studio/orion-core:0.2.0 docker compose up -d
 
 On first start Core:
 
-1. writes `/data/backups/orion-pre-migrate-000055-<timestamp>-<pid>.db` (a copy of `orion.db`, newest three kept);
+1. writes `/data/backups/orion-pre-migrate-000055-<timestamp>-<pid>.db` (a copy of `orion.db`, the newest are kept, see `ORION_MIGRATION_BACKUPS_KEEP`);
 2. applies migration `000055` in one transaction: tables `agents`, `agent_reports` and the other `agent_*` tables
    become `nodes`, `node_reports` and so on, `agent_id` columns become `node_id`, and the stored names that
    carried the old word are rewritten. Rows keep their ids, so a server that was `agent-1234` stays

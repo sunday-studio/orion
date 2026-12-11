@@ -72,6 +72,12 @@ func Migrate(db *gorm.DB) error {
 	return MigrateWithFiles(db, "migrations", log)
 }
 
+// MigrateWithBackupsKeep runs the embedded migrations and keeps the newest
+// keep pre-migration backups of orion.db (0 disables backups).
+func MigrateWithBackupsKeep(db *gorm.DB, keep int) error {
+	return migrateWithFiles(db, "migrations", utils.NewLogger(), keep)
+}
+
 // MigrateWithFiles runs embedded SQL migration files and records applied versions.
 //
 // Safety properties:
@@ -82,6 +88,10 @@ func Migrate(db *gorm.DB) error {
 //   - Backup: before applying anything to a database that already has migrations,
 //     a consistent copy is written next to it (see backupBeforeMigration).
 func MigrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger) error {
+	return migrateWithFiles(db, migrationsPath, logger, DefaultMigrationBackupsKeep)
+}
+
+func migrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger, backupsKeep int) error {
 	logger.Info("Running database migrations")
 
 	sqlDB, err := db.DB()
@@ -129,8 +139,10 @@ func MigrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger) 
 		}
 	}
 
+	var backupDir string
 	if len(pending) > 0 && len(applied) > 0 {
-		if err := backupBeforeMigration(sqlDB, pending[0].version, logger); err != nil {
+		var err error
+		if backupDir, err = backupBeforeMigration(sqlDB, pending[0].version, backupsKeep, logger); err != nil {
 			return err
 		}
 	}
@@ -146,6 +158,9 @@ func MigrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger) 
 		}
 	}
 
+	if backupDir != "" {
+		pruneMigrationBackups(backupDir, backupsKeep, logger) // only now: the new backup exists and the migration succeeded
+	}
 	logger.Info("Database migrations completed successfully")
 	return nil
 }
