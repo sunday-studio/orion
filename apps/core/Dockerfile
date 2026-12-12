@@ -25,7 +25,7 @@ RUN cd apps/core && go build -ldflags "-X orion/core/internal/buildinfo.Version=
 
 # Minimal runtime. Starts as root only long enough to fix ownership of an existing
 # /data volume (see docker-entrypoint.sh), then drops to the unprivileged orion user.
-FROM alpine:3.23@sha256:21f3e19bafab57a9ff7aa9dd571dac72f868370472c10f450cc0416cc1aca553
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 RUN apk add --no-cache ca-certificates sqlite su-exec \
     && addgroup -S -g 10001 orion \
     && adduser -S -u 10001 -G orion -h /app orion
