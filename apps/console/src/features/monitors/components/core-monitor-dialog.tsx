@@ -74,6 +74,8 @@ export const CoreMonitorDialog = ({
       setLocalError("");
       const isHeartbeat = form.kind === "heartbeat";
       const payload = {
+        auto_alert: form.autoAlert,
+        auto_incident: form.autoIncident,
         config: configPayload,
         description: form.description.trim() || undefined,
         confirmation_check_count: toNonNegativeInt(form.confirmationCheckCount, 0),

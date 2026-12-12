@@ -15,6 +15,10 @@ type UpdateNodeMonitorDefinitionRequest struct {
 	IntervalSeconds int `json:"interval_seconds,omitempty"`
 	// FailAfter is how many failed checks in a row raise an alert (1 to 20).
 	FailAfter int `json:"fail_after,omitempty"`
+	// AutoIncident and AutoAlert change the incident and alert switches. Turning the incident off turns the
+	// alert off too unless the request says otherwise.
+	AutoIncident *bool `json:"auto_incident,omitempty"`
+	AutoAlert    *bool `json:"auto_alert,omitempty"`
 }
 
 // BulkUpdateNodeMonitorDefinitionsRequest changes the timing of several definitions at once.
@@ -29,7 +33,7 @@ func (s *Server) updateDefinitions(c *gin.Context, ids []string, req UpdateNodeM
 		utils.NotFound(c, "Node not found")
 		return
 	}
-	if _, err := s.nodeService.UpdateMonitorDefinitions(nodeID, ids, req.IntervalSeconds, req.FailAfter); err != nil {
+	if _, err := s.nodeService.UpdateMonitorDefinitions(nodeID, ids, req.IntervalSeconds, req.FailAfter, req.AutoIncident, req.AutoAlert); err != nil {
 		switch {
 		case errors.Is(err, service.ErrDefinitionNotFound):
 			utils.NotFound(c, "Monitor definition not found")
@@ -60,7 +64,7 @@ func (s *Server) updateDefinitions(c *gin.Context, ids []string, req UpdateNodeM
 
 // updateNodeMonitorDefinition changes how often a Console-managed node monitor runs.
 // @Summary      Update a node monitor definition
-// @Description  Changes interval_seconds and/or fail_after of a Console-managed node monitor. The definition keeps its id and name, so the monitor keeps its history; the node picks up the new values at its next sync (within about a minute).
+// @Description  Changes interval_seconds, fail_after, auto_incident and/or auto_alert of a Console-managed node monitor. The definition keeps its id and name, so the monitor keeps its history; the node picks up the new values at its next sync (within about a minute).
 // @Tags         nodes
 // @Accept       json
 // @Produce      json

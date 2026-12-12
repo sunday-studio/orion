@@ -27,6 +27,10 @@ export type FormState = {
   apiHeaders: string;
   apiJSONAssertions: string;
   apiMethod: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+  /** Send an alert for incidents of this monitor. Needs autoIncident. */
+  autoAlert: boolean;
+  /** Open an incident when this monitor fails. */
+  autoIncident: boolean;
   confirmationCheckCount: string;
   confirmationPeriodSeconds: string;
   description: string;
@@ -63,6 +67,8 @@ export const defaultForm: FormState = {
   apiHeaders: "",
   apiJSONAssertions: "",
   apiMethod: "GET",
+  autoAlert: true,
+  autoIncident: true,
   confirmationCheckCount: "0",
   confirmationPeriodSeconds: "0",
   description: "",
@@ -283,6 +289,8 @@ export const formFromMonitor = (
     apiHeaders: readConfigObjectEntries(config, "headers"),
     apiJSONAssertions: readConfigJSON(config, "json_assertions"),
     apiMethod: isAPIMethod(method) ? method : "GET",
+    autoAlert: config?.auto_alert !== false,
+    autoIncident: config?.auto_incident !== false,
     confirmationCheckCount: String(config?.confirmation_check_count ?? 0),
     confirmationPeriodSeconds: String(config?.confirmation_period_seconds ?? 0),
     description: monitor?.description ?? "",

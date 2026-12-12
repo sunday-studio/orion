@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button, FieldPanel, PageHeader, RaisedCard, StatusBadge } from "@/design-system";
-import type { ApiEnrollmentResponse } from "@/orion-sdk";
+import { NoAlertChannelBanner } from "@/features/monitors/components/no-alert-channel-banner";
+import { type ApiEnrollmentResponse, useListNodeMonitorDefinitions } from "@/orion-sdk";
 import { clockWithSeconds } from "./enrollment";
 
 const Row = ({
@@ -21,6 +22,12 @@ const Row = ({
 
 export const AddServerConnected = ({ enrollment }: { enrollment: ApiEnrollmentResponse }) => {
   const name = enrollment.node_name ?? "The server";
+  const definitions = useListNodeMonitorDefinitions(enrollment.node_id ?? "", {
+    query: { enabled: Boolean(enrollment.node_id) },
+  });
+  const hasDefaultDisk = (definitions.data?.definitions ?? []).some(
+    (item) => item.check_type === "disk",
+  );
   const platform = [enrollment.node_os, enrollment.node_arch].filter(Boolean).join("/");
   return (
     <>
@@ -49,16 +56,11 @@ export const AddServerConnected = ({ enrollment }: { enrollment: ApiEnrollmentRe
         <FieldPanel compact title="Next" aside="Optional">
           <RaisedCard>
             <Row
-              title="Add default monitors"
-              detail="Disk, memory, CPU and the Node itself"
-              action={
-                <Button
-                  size="sm"
-                  disabled
-                  title="Default monitors need a Core endpoint that does not exist yet"
-                >
-                  Add
-                </Button>
+              title={hasDefaultDisk ? "Disk space is monitored" : "Disk space is not monitored yet"}
+              detail={
+                hasDefaultDisk
+                  ? "A default disk monitor was added: it fails when the disk is 90 percent full"
+                  : "No default disk monitor exists for this server. Create a disk monitor to watch it."
               }
             />
             <Row
@@ -74,6 +76,7 @@ export const AddServerConnected = ({ enrollment }: { enrollment: ApiEnrollmentRe
             />
           </RaisedCard>
         </FieldPanel>
+        <NoAlertChannelBanner />
         <div className="flex justify-center">
           <Link to={enrollment.node_id ? `/servers/${enrollment.node_id}` : "/servers"}>
             <Button variant="secondary">Go to server</Button>

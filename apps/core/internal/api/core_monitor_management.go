@@ -24,14 +24,17 @@ type CoreMonitorConfigResponse struct {
 	ConfirmationPeriodSeconds int            `json:"confirmation_period_seconds"`
 	ConfirmationCheckCount    int            `json:"confirmation_check_count"`
 	RecoveryPeriodSeconds     int            `json:"recovery_period_seconds"`
-	Paused                    bool           `json:"paused"`
-	NextRunAt                 time.Time      `json:"next_run_at"`
-	LastRunAt                 *time.Time     `json:"last_run_at,omitempty"`
-	LastSignalAt              *time.Time     `json:"last_signal_at,omitempty"`
-	LastSuccessAt             *time.Time     `json:"last_success_at,omitempty"`
-	LastFailureAt             *time.Time     `json:"last_failure_at,omitempty"`
-	LeaseOwner                string         `json:"lease_owner,omitempty"`
-	LeaseExpiresAt            *time.Time     `json:"lease_expires_at,omitempty"`
+	// AutoIncident opens an incident when the monitor fails; AutoAlert sends an alert for it.
+	AutoIncident   bool       `json:"auto_incident"`
+	AutoAlert      bool       `json:"auto_alert"`
+	Paused         bool       `json:"paused"`
+	NextRunAt      time.Time  `json:"next_run_at"`
+	LastRunAt      *time.Time `json:"last_run_at,omitempty"`
+	LastSignalAt   *time.Time `json:"last_signal_at,omitempty"`
+	LastSuccessAt  *time.Time `json:"last_success_at,omitempty"`
+	LastFailureAt  *time.Time `json:"last_failure_at,omitempty"`
+	LeaseOwner     string     `json:"lease_owner,omitempty"`
+	LeaseExpiresAt *time.Time `json:"lease_expires_at,omitempty"`
 }
 
 type CoreMonitorManagementResponse struct {
@@ -263,6 +266,8 @@ func coreMonitorConfigResponse(config db.CoreMonitorConfig) CoreMonitorConfigRes
 		ConfirmationPeriodSeconds: config.ConfirmationPeriodSeconds,
 		ConfirmationCheckCount:    config.ConfirmationCheckCount,
 		RecoveryPeriodSeconds:     config.RecoveryPeriodSeconds,
+		AutoIncident:              config.AutoIncident,
+		AutoAlert:                 config.AutoAlert,
 		Paused:                    config.Paused,
 		NextRunAt:                 config.NextRunAt,
 		LastRunAt:                 config.LastRunAt,

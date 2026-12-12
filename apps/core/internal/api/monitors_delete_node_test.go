@@ -12,6 +12,7 @@ import (
 func TestDeleteRemovesNodeMonitorsAddedInOrionAndRefusesNodeConfigOnes(t *testing.T) {
 	server := setupTestServer(t)
 	node := registerTestNode(t, server)
+	dropDefaultDiskMonitor(server, node.Data.NodeID)
 	nodeID := node.Data.NodeID
 	now := time.Now().UTC()
 	for _, m := range []db.Monitor{

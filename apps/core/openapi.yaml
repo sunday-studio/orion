@@ -775,6 +775,13 @@ definitions:
     type: object
   internal_api.BulkUpdateNodeMonitorDefinitionsRequest:
     properties:
+      auto_alert:
+        type: boolean
+      auto_incident:
+        description: |-
+          AutoIncident and AutoAlert change the incident and alert switches. Turning the incident off turns the
+          alert off too unless the request says otherwise.
+        type: boolean
       fail_after:
         description: FailAfter is how many failed checks in a row raise an alert (1
           to 20).
@@ -791,6 +798,12 @@ definitions:
     type: object
   internal_api.CoreMonitorConfigResponse:
     properties:
+      auto_alert:
+        type: boolean
+      auto_incident:
+        description: AutoIncident opens an incident when the monitor fails; AutoAlert
+          sends an alert for it.
+        type: boolean
       config:
         additionalProperties: {}
         type: object
@@ -2558,6 +2571,13 @@ definitions:
     type: object
   internal_api.NodeMonitorDefinitionRequest:
     properties:
+      auto_alert:
+        type: boolean
+      auto_incident:
+        description: |-
+          AutoIncident opens an incident after fail_after failures; AutoAlert sends an alert for it. Both default
+          to the server's defaults (on). An alert needs an incident.
+        type: boolean
       check_type:
         description: 'CheckType: disk (params path, threshold_percent), memory (threshold_percent),
           process (process_name), port (port), systemd (unit), docker (container),
@@ -2586,6 +2606,10 @@ definitions:
     type: object
   internal_api.NodeMonitorDefinitionResponse:
     properties:
+      auto_alert:
+        type: boolean
+      auto_incident:
+        type: boolean
       check_type:
         type: string
       created_at:
@@ -2677,6 +2701,12 @@ definitions:
         type: array
       created_at:
         type: string
+      default_auto_alert:
+        type: boolean
+      default_auto_incident:
+        description: DefaultAutoIncident and DefaultAutoAlert are the switches new
+          monitors on this server start with.
+        type: boolean
       disk_percent:
         type: number
       id:
@@ -2877,6 +2907,10 @@ definitions:
         type: integer
       needs_you:
         $ref: '#/definitions/internal_api.OverviewIncidentResponse'
+      no_alert_channel:
+        description: NoAlertChannel is true when monitors send alerts but no alert
+          channel is enabled, so alerts are being suppressed.
+        type: boolean
       ongoing_incident_count:
         type: integer
       ongoing_incidents:
@@ -4619,6 +4653,13 @@ definitions:
     - TraceStatusError
   internal_api.UpdateNodeMonitorDefinitionRequest:
     properties:
+      auto_alert:
+        type: boolean
+      auto_incident:
+        description: |-
+          AutoIncident and AutoAlert change the incident and alert switches. Turning the incident off turns the
+          alert off too unless the request says otherwise.
+        type: boolean
       fail_after:
         description: FailAfter is how many failed checks in a row raise an alert (1
           to 20).
@@ -4629,6 +4670,13 @@ definitions:
     type: object
   internal_api.UpdateNodeRequest:
     properties:
+      default_auto_alert:
+        type: boolean
+      default_auto_incident:
+        description: |-
+          DefaultAutoIncident and DefaultAutoAlert are the incident and alert switches new monitors on this
+          server start with. Existing monitors keep their own. An alert needs an incident.
+        type: boolean
       labels:
         example:
         - env=prod
@@ -5316,6 +5364,13 @@ definitions:
     type: object
   orion_core_internal_service.CoreManagedMonitorCreateRequest:
     properties:
+      auto_alert:
+        type: boolean
+      auto_incident:
+        description: |-
+          AutoIncident opens an incident when the monitor fails (default true). AutoAlert sends an alert for it
+          (default true) and needs AutoIncident.
+        type: boolean
       config:
         additionalProperties: true
         type: object
@@ -5352,6 +5407,13 @@ definitions:
     type: object
   orion_core_internal_service.CoreManagedMonitorUpdateRequest:
     properties:
+      auto_alert:
+        type: boolean
+      auto_incident:
+        description: |-
+          AutoIncident and AutoAlert change the incident and alert switches. Turning the incident off turns
+          the alert off too unless the request says otherwise; an alert without an incident is rejected.
+        type: boolean
       config:
         additionalProperties: true
         type: object
@@ -13143,10 +13205,10 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Changes interval_seconds and/or fail_after of a Console-managed
-        node monitor. The definition keeps its id and name, so the monitor keeps its
-        history; the node picks up the new values at its next sync (within about a
-        minute).
+      description: Changes interval_seconds, fail_after, auto_incident and/or auto_alert
+        of a Console-managed node monitor. The definition keeps its id and name, so
+        the monitor keeps its history; the node picks up the new values at its next
+        sync (within about a minute).
       operationId: updateNodeMonitorDefinition
       parameters:
       - description: Node ID

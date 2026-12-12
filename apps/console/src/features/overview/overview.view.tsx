@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { NoAlertChannelBanner } from "@/features/monitors/components/no-alert-channel-banner";
 import { SecurityUpdateNotice } from "@/features/updates/security-notice";
 import { Button, EmptyState, FieldPanel, PageHeader, RaisedCard, Skeleton } from "@/design-system";
 import { useGetHealthIssues, useGetMe, useGetOverview } from "@/orion-sdk";
@@ -70,6 +71,7 @@ export const OverviewPage = () => {
       ) : (
         <>
           <SecurityUpdateNotice className="mt-3" />
+          <NoAlertChannelBanner className="mt-3" />
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_300px] items-start gap-4 max-lg:grid-cols-1">
             <div className="flex flex-col gap-3">
               {overview.isLoading ? (

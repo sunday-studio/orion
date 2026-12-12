@@ -25,11 +25,13 @@ type Overview struct {
 	OngoingIncidentCount int
 	HealthIssueCount     int
 	FirstRun             OverviewFirstRun
-	NeedsYou             *OverviewIncident
-	Ongoing              []OverviewIncident
-	Recent               []OverviewIncident
-	Stats                OverviewStats
-	Services             []OverviewService
+	// NoAlertChannel is true when monitors are set to send alerts but no alert channel is enabled, so those alerts go nowhere.
+	NoAlertChannel bool
+	NeedsYou       *OverviewIncident
+	Ongoing        []OverviewIncident
+	Recent         []OverviewIncident
+	Stats          OverviewStats
+	Services       []OverviewService
 }
 
 type OverviewFirstRun struct{ HasServers, HasMonitors, HasApps, HasAlertChannels bool }
@@ -94,6 +96,7 @@ func (b *OverviewBuilder) Build(now time.Time) (*Overview, error) {
 			userMonitors++
 		}
 	}
+	o.NoAlertChannel = b.alertsHaveNowhereToGo()
 	o.FirstRun = OverviewFirstRun{HasServers: len(nodes) > 0, HasMonitors: userMonitors > 0, HasApps: apps > 0, HasAlertChannels: channels > 0}
 
 	// Stats from cached computed health (kept fresh by the Worker), so Overview stays cheap.
@@ -260,4 +263,26 @@ func overviewStatus(h string) string {
 	default:
 		return "unknown"
 	}
+}
+
+// alertsHaveNowhereToGo reports whether some monitor sends alerts while no alert channel is enabled.
+func (b *OverviewBuilder) alertsHaveNowhereToGo() bool {
+	var enabled int64
+	b.db.Model(&db.AlertChannel{}).Where("enabled = ?", true).Count(&enabled)
+	if enabled > 0 {
+		return false
+	}
+	// Only live servers and unpaused monitors count: a revoked or removed server never alerts.
+	var alerting int64
+	b.db.Model(&db.NodeMonitorDefinition{}).
+		Joins("JOIN nodes ON nodes.id = node_monitor_definitions.node_id").
+		Where("node_monitor_definitions.auto_alert = ? AND nodes.token_revoked_at IS NULL AND (nodes.deleted_at IS NULL OR nodes.deleted_at = ? OR nodes.deleted_at < ?)", true, time.Time{}, time.Date(2, 1, 1, 0, 0, 0, 0, time.UTC)).
+		Count(&alerting)
+	if alerting == 0 {
+		b.db.Model(&db.CoreMonitorConfig{}).
+			Joins("JOIN monitors ON monitors.id = core_monitor_configs.monitor_id").
+			Where("core_monitor_configs.auto_alert = ? AND core_monitor_configs.paused = ? AND monitors.lifecycle = ?", true, false, "active").
+			Count(&alerting)
+	}
+	return alerting > 0
 }

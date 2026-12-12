@@ -24,6 +24,10 @@ type UpdateNodeRequest struct {
 	Name   *string   `json:"name,omitempty"`
 	Labels *[]string `json:"labels,omitempty" example:"env=prod"`
 	Notes  *string   `json:"notes,omitempty"`
+	// DefaultAutoIncident and DefaultAutoAlert are the incident and alert switches new monitors on this
+	// server start with. Existing monitors keep their own. An alert needs an incident.
+	DefaultAutoIncident *bool `json:"default_auto_incident,omitempty"`
+	DefaultAutoAlert    *bool `json:"default_auto_alert,omitempty"`
 }
 
 // updateNode edits a server's name, labels and notes.
@@ -45,7 +49,7 @@ func (s *Server) updateNode(c *gin.Context) {
 		utils.BadRequest(c, "Invalid server payload")
 		return
 	}
-	node, err := s.nodeService.UpdateNodeDetails(c.Param("id"), service.NodeDetailsInput{Name: request.Name, Labels: request.Labels, Notes: request.Notes})
+	node, err := s.nodeService.UpdateNodeDetails(c.Param("id"), service.NodeDetailsInput{Name: request.Name, Labels: request.Labels, Notes: request.Notes, DefaultAutoIncident: request.DefaultAutoIncident, DefaultAutoAlert: request.DefaultAutoAlert})
 	switch {
 	case err == nil:
 		utils.SuccessResponse(c, http.StatusOK, "Server updated", gin.H{"node": s.nodeDetailResponse(*node)})

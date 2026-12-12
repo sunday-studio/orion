@@ -50,15 +50,17 @@ type Config struct {
 	InternalLogRetentionDays int
 	InternalLogMaxStorageMB  int
 	// MigrationBackupsKeep is how many pre-migration orion.db backups to retain (0 disables them).
-	MigrationBackupsKeep         int
-	DeadManURL                   string
-	RegisterRateLimitPerMinute   int
-	LoginRateLimitAttempts       int
-	LoginRateLimitWindowSecs     int
-	AlertCooldownSeconds         int
-	AlertRecoveryNotifications   bool
-	AlertMaxRepeats              int
-	AlertRepeatInterval          time.Duration
+	MigrationBackupsKeep       int
+	DeadManURL                 string
+	RegisterRateLimitPerMinute int
+	LoginRateLimitAttempts     int
+	LoginRateLimitWindowSecs   int
+	AlertCooldownSeconds       int
+	AlertRecoveryNotifications bool
+	AlertMaxRepeats            int
+	AlertRepeatInterval        time.Duration
+	// NodeFailAfterEnforce makes Core wait for a Node monitor's fail_after failures before opening an incident.
+	NodeFailAfterEnforce         bool
 	AlertTLSExpiryDays           int
 	PublicStatusMailEnabled      bool
 	PublicStatusMailHost         string
@@ -143,6 +145,7 @@ func Load() *Config {
 		AlertMaxRepeats:                getEnvInt("ORION_ALERT_MAX_REPEATS", 3),
 		AlertRepeatInterval:            getEnvDuration("ORION_ALERT_REPEAT_INTERVAL", 6*time.Hour),
 		WorkerNotExpected:              !getEnvBool("ORION_WORKER_EXPECTED", true),
+		NodeFailAfterEnforce:           getEnvBool("ORION_NODE_FAIL_AFTER_ENFORCE", true),
 		AlertTLSExpiryDays:             getEnvInt("ORION_ALERT_TLS_EXPIRY_DAYS", 14),
 		PublicStatusMailEnabled:        getEnvBool("ORION_PUBLIC_STATUS_MAIL_ENABLED", false),
 		PublicStatusMailHost:           getEnv("ORION_PUBLIC_STATUS_MAIL_HOST", ""),

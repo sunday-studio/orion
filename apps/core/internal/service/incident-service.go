@@ -124,7 +124,7 @@ func (s *IncidentService) ReconcileMonitorReport(monitorID string, monitorReport
 		if found {
 			monitor.ActiveIncidentID = activeIncident.ID
 		} else {
-			confirmed, err := s.coreMonitorFailureConfirmed(monitor.ID, nextIncidentState)
+			confirmed, err := s.failureConfirmed(monitor, nextIncidentState)
 			if err != nil {
 				reconcileErr = err
 				return err
@@ -200,15 +200,19 @@ func (s *IncidentService) coreMonitorRecoveryConfirmed(monitorID string) (bool, 
 	return latestSuccessAt.Sub(*firstSuccessAt) >= time.Duration(config.RecoveryPeriodSeconds)*time.Second, nil
 }
 
-func (s *IncidentService) coreMonitorFailureConfirmed(monitorID string, incidentState string) (bool, error) {
+// failureConfirmed says whether a failing monitor has failed long enough to open an incident. A Core
+// monitor uses its confirmation settings; a Node monitor waits for its definition's fail_after
+// consecutive failed reports. Monitors with neither open an incident on the first failure.
+func (s *IncidentService) failureConfirmed(monitor db.Monitor, incidentState string) (bool, error) {
 	if incidentState == "up" || incidentState == "unknown" {
 		return true, nil
 	}
+	monitorID := monitor.ID
 
 	var config db.CoreMonitorConfig
 	err := s.db.Where("monitor_id = ?", monitorID).First(&config).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return true, nil
+		return s.nodeMonitorFailureConfirmed(monitor)
 	}
 	if err != nil {
 		return false, err
@@ -234,6 +238,28 @@ func (s *IncidentService) coreMonitorFailureConfirmed(monitorID string, incident
 		countConfirmed = streak >= config.ConfirmationCheckCount
 	}
 	return periodConfirmed || countConfirmed, nil
+}
+
+// nodeMonitorFailureConfirmed enforces fail_after for a Console-managed Node monitor, which the Node
+// reports under the definition's name. Core counts the consecutive non-up reports so every Node
+// version behaves the same. ORION_NODE_FAIL_AFTER_ENFORCE=false restores the old "first failure" behaviour.
+func (s *IncidentService) nodeMonitorFailureConfirmed(monitor db.Monitor) (bool, error) {
+	if s.cfg != nil && !s.cfg.NodeFailAfterEnforce {
+		return true, nil
+	}
+	var def db.NodeMonitorDefinition
+	res := s.db.Select("fail_after").Where("node_id = ? AND name = ?", monitor.NodeID, monitor.Name).Limit(1).Find(&def)
+	if res.Error != nil {
+		return false, res.Error
+	}
+	if res.RowsAffected == 0 || def.FailAfter <= 1 {
+		return true, nil
+	}
+	streak, _, _, err := s.currentFailureStreak(monitor.ID)
+	if err != nil {
+		return false, err
+	}
+	return streak >= def.FailAfter, nil
 }
 
 func (s *IncidentService) currentFailureStreak(monitorID string) (int, *time.Time, *time.Time, error) {

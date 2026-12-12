@@ -10830,7 +10830,7 @@ const docTemplate = `{
                 }
             },
             "patch": {
-                "description": "Changes interval_seconds and/or fail_after of a Console-managed node monitor. The definition keeps its id and name, so the monitor keeps its history; the node picks up the new values at its next sync (within about a minute).",
+                "description": "Changes interval_seconds, fail_after, auto_incident and/or auto_alert of a Console-managed node monitor. The definition keeps its id and name, so the monitor keeps its history; the node picks up the new values at its next sync (within about a minute).",
                 "consumes": [
                     "application/json"
                 ],
@@ -19687,6 +19687,13 @@ const docTemplate = `{
                 "ids"
             ],
             "properties": {
+                "auto_alert": {
+                    "type": "boolean"
+                },
+                "auto_incident": {
+                    "description": "AutoIncident and AutoAlert change the incident and alert switches. Turning the incident off turns the\nalert off too unless the request says otherwise.",
+                    "type": "boolean"
+                },
                 "fail_after": {
                     "description": "FailAfter is how many failed checks in a row raise an alert (1 to 20).",
                     "type": "integer"
@@ -19706,6 +19713,13 @@ const docTemplate = `{
         "internal_api.CoreMonitorConfigResponse": {
             "type": "object",
             "properties": {
+                "auto_alert": {
+                    "type": "boolean"
+                },
+                "auto_incident": {
+                    "description": "AutoIncident opens an incident when the monitor fails; AutoAlert sends an alert for it.",
+                    "type": "boolean"
+                },
                 "config": {
                     "type": "object",
                     "additionalProperties": {}
@@ -22221,6 +22235,13 @@ const docTemplate = `{
                 "name"
             ],
             "properties": {
+                "auto_alert": {
+                    "type": "boolean"
+                },
+                "auto_incident": {
+                    "description": "AutoIncident opens an incident after fail_after failures; AutoAlert sends an alert for it. Both default\nto the server's defaults (on). An alert needs an incident.",
+                    "type": "boolean"
+                },
                 "check_type": {
                     "description": "CheckType: disk (params path, threshold_percent), memory (threshold_percent), process (process_name), port (port), systemd (unit), docker (container), pm2 (app).",
                     "type": "string",
@@ -22252,6 +22273,12 @@ const docTemplate = `{
         "internal_api.NodeMonitorDefinitionResponse": {
             "type": "object",
             "properties": {
+                "auto_alert": {
+                    "type": "boolean"
+                },
+                "auto_incident": {
+                    "type": "boolean"
+                },
                 "check_type": {
                     "type": "string"
                 },
@@ -22381,6 +22408,13 @@ const docTemplate = `{
                 },
                 "created_at": {
                     "type": "string"
+                },
+                "default_auto_alert": {
+                    "type": "boolean"
+                },
+                "default_auto_incident": {
+                    "description": "DefaultAutoIncident and DefaultAutoAlert are the switches new monitors on this server start with.",
+                    "type": "boolean"
                 },
                 "disk_percent": {
                     "type": "number"
@@ -22674,6 +22708,10 @@ const docTemplate = `{
                 },
                 "needs_you": {
                     "$ref": "#/definitions/internal_api.OverviewIncidentResponse"
+                },
+                "no_alert_channel": {
+                    "description": "NoAlertChannel is true when monitors send alerts but no alert channel is enabled, so alerts are being suppressed.",
+                    "type": "boolean"
                 },
                 "ongoing_incident_count": {
                     "type": "integer"
@@ -25202,6 +25240,13 @@ const docTemplate = `{
         "internal_api.UpdateNodeMonitorDefinitionRequest": {
             "type": "object",
             "properties": {
+                "auto_alert": {
+                    "type": "boolean"
+                },
+                "auto_incident": {
+                    "description": "AutoIncident and AutoAlert change the incident and alert switches. Turning the incident off turns the\nalert off too unless the request says otherwise.",
+                    "type": "boolean"
+                },
                 "fail_after": {
                     "description": "FailAfter is how many failed checks in a row raise an alert (1 to 20).",
                     "type": "integer"
@@ -25215,6 +25260,13 @@ const docTemplate = `{
         "internal_api.UpdateNodeRequest": {
             "type": "object",
             "properties": {
+                "default_auto_alert": {
+                    "type": "boolean"
+                },
+                "default_auto_incident": {
+                    "description": "DefaultAutoIncident and DefaultAutoAlert are the incident and alert switches new monitors on this\nserver start with. Existing monitors keep their own. An alert needs an incident.",
+                    "type": "boolean"
+                },
                 "labels": {
                     "type": "array",
                     "items": {
@@ -26235,6 +26287,13 @@ const docTemplate = `{
                 "name"
             ],
             "properties": {
+                "auto_alert": {
+                    "type": "boolean"
+                },
+                "auto_incident": {
+                    "description": "AutoIncident opens an incident when the monitor fails (default true). AutoAlert sends an alert for it\n(default true) and needs AutoIncident.",
+                    "type": "boolean"
+                },
                 "config": {
                     "type": "object",
                     "additionalProperties": true
@@ -26282,6 +26341,13 @@ const docTemplate = `{
         "orion_core_internal_service.CoreManagedMonitorUpdateRequest": {
             "type": "object",
             "properties": {
+                "auto_alert": {
+                    "type": "boolean"
+                },
+                "auto_incident": {
+                    "description": "AutoIncident and AutoAlert change the incident and alert switches. Turning the incident off turns\nthe alert off too unless the request says otherwise; an alert without an incident is rejected.",
+                    "type": "boolean"
+                },
                 "config": {
                     "type": "object",
                     "additionalProperties": true

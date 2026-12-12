@@ -80,6 +80,13 @@ func (s *IncidentService) openOrUpdateIncidentTx(node db.Node, monitor db.Monito
 		return s.createIncidentEvent(incident.ID, "monitor_failed", message, monitorReportID, incidentSystemEventMetadata())
 	}
 
+	autoIncident, autoAlert := monitorAutoSettings(s.db, monitor)
+	if !autoIncident {
+		// Health still turns red and the report is kept; the monitor just does not open incidents.
+		s.logger.Info("Incident skipped: automatic incidents are off for this monitor", "monitor_id", monitor.ID)
+		return s.updateMonitorIncidentState(monitor.ID, "", incidentState)
+	}
+
 	number, err := s.nextIncidentNumber()
 	if err != nil {
 		return err
@@ -100,6 +107,12 @@ func (s *IncidentService) openOrUpdateIncidentTx(node db.Node, monitor db.Monito
 	}
 	if err := s.db.Create(&newIncident).Error; err != nil {
 		return err
+	}
+	if !autoAlert {
+		// GORM turns a false on create into the column default, so store the snapshot explicitly.
+		if err := s.db.Model(&db.Incident{}).Where("id = ?", newIncident.ID).Update("alerting", false).Error; err != nil {
+			return err
+		}
 	}
 
 	if err := s.updateMonitorIncidentState(monitor.ID, newIncident.ID, incidentState); err != nil {

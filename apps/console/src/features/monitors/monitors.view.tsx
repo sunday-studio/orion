@@ -1,4 +1,5 @@
 import { Button, PageHeader } from "@/design-system";
+import { NoAlertChannelBanner } from "./components/no-alert-channel-banner";
 import { coreWorkerDiagnosticsFromPayload } from "@/features/monitors/components/core-worker-diagnostics";
 import {
   CoreMonitorDialog,
@@ -125,6 +126,7 @@ export const MonitorsPage = () => {
           </>
         }
       />
+      <NoAlertChannelBanner className="mt-3" />
       {createFeedback && (
         <p
           className={

@@ -30,6 +30,9 @@ type NodeResponse struct {
 	// Labels are "key=value" strings; Notes is free text. Both are edited with PATCH /v1/nodes/{id}.
 	Labels []string `json:"labels"`
 	Notes  string   `json:"notes"`
+	// DefaultAutoIncident and DefaultAutoAlert are the switches new monitors on this server start with.
+	DefaultAutoIncident bool `json:"default_auto_incident"`
+	DefaultAutoAlert    bool `json:"default_auto_alert"`
 	// Latest system metrics; null until the first report. CPUSeries has up to 12 readings, oldest first.
 	NodeVersion   string     `json:"node_version,omitempty"`
 	LastReportAt  *time.Time `json:"last_report_at,omitempty"`

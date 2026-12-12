@@ -87,6 +87,13 @@ const rowFromEntry = (entry: unknown, index: number): ImportRow => {
     ...(typeof item.description === "string" ? { description: item.description } : {}),
     ...(typeof item.runbook_url === "string" ? { runbook_url: item.runbook_url } : {}),
     ...(item.paused === true ? { paused: true } : {}),
+    // Both default to on; an alert needs an incident, so turning the incident off turns the alert off.
+    ...(typeof item.auto_incident === "boolean" ? { auto_incident: item.auto_incident } : {}),
+    ...(typeof item.auto_alert === "boolean"
+      ? { auto_alert: item.auto_alert && item.auto_incident !== false }
+      : item.auto_incident === false
+        ? { auto_alert: false }
+        : {}),
   };
 
   if (kind === "http") {

@@ -33,6 +33,9 @@ type NodeDetailsInput struct {
 	Name   *string
 	Labels *[]string
 	Notes  *string
+	// DefaultAutoIncident and DefaultAutoAlert are the switches new monitors on this server start with.
+	DefaultAutoIncident *bool
+	DefaultAutoAlert    *bool
 }
 
 // DecodeNodeLabels reads the stored label array.
@@ -84,6 +87,14 @@ func (s *NodeService) UpdateNodeDetails(nodeID string, in NodeDetailsInput) (*db
 			return nil, fmt.Errorf("%w: notes are too long (max %d characters)", ErrNodeInvalid, maxNodeNotes)
 		}
 		updates["notes"] = notes
+	}
+	if in.DefaultAutoIncident != nil || in.DefaultAutoAlert != nil {
+		autoIncident, autoAlert, err := resolveAutoFlags(in.DefaultAutoIncident, in.DefaultAutoAlert, node.DefaultAutoIncident, node.DefaultAutoAlert)
+		if err != nil {
+			return nil, fmt.Errorf("%w: default_%s", ErrNodeInvalid, err.Error())
+		}
+		updates["default_auto_incident"] = autoIncident
+		updates["default_auto_alert"] = autoAlert
 	}
 	if len(updates) > 0 {
 		if err := s.db.Model(&db.Node{}).Where("id = ?", node.ID).Updates(updates).Error; err != nil {

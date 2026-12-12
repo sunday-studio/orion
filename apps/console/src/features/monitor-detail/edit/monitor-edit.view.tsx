@@ -17,6 +17,7 @@ import {
   defaultForm,
   formFromMonitor,
 } from "@/features/monitors/components/core-monitor-dialog-state";
+import { AlertingSwitches } from "@/features/monitors/components/alerting-switches";
 import { CoreMonitorDialog } from "@/features/monitors/components/core-monitor-dialog";
 import {
   type ServiceCoreManagedMonitorUpdateRequest,
@@ -121,6 +122,8 @@ export const MonitorEditPage = () => {
             name: form.name.trim(),
             interval_seconds: Number(form.intervalSeconds),
             ...(heartbeat ? {} : { timeout_seconds: Number(form.timeoutSeconds) }),
+            auto_incident: form.autoIncident,
+            auto_alert: form.autoAlert,
             confirmation_check_count: Number(form.confirmationCheckCount),
             config: buildConfigPayload(form),
             runbook_url: runbook.trim(),
@@ -315,6 +318,13 @@ export const MonitorEditPage = () => {
               )}
               value={form.confirmationCheckCount || "3"}
               onValueChange={(next) => patch({ confirmationCheckCount: next })}
+            />
+          </div>
+          <div className="mt-4 border-t border-line pt-4">
+            <AlertingSwitches
+              value={{ autoIncident: form.autoIncident, autoAlert: form.autoAlert }}
+              disabled={!core}
+              onChange={(next) => patch(next)}
             />
           </div>
         </FieldPanel>

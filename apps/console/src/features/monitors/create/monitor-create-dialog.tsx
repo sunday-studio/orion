@@ -14,6 +14,8 @@ import {
   Select,
 } from "@/design-system";
 import { type ServiceCoreManagedMonitorCreateRequest, useTestRunUnsavedMonitor } from "@/orion-sdk";
+import { DEFAULT_ALERTING } from "../components/alerting-model";
+import { AlertingSwitches } from "../components/alerting-switches";
 import { MonitorTestResultDialog } from "./monitor-test-result-dialog";
 import {
   type FormState,
@@ -73,6 +75,7 @@ export const MonitorCreateDialog = ({
   const [kind, setKind] = useState<Kind>("http");
   const [form, setForm] = useState<FormState>(defaultForm);
   const [failAfter, setFailAfter] = useState("3");
+  const [alerting, setAlerting] = useState(DEFAULT_ALERTING);
   const [localError, setLocalError] = useState("");
   const testRun = useTestRunUnsavedMonitor();
   const { reset: resetTest } = testRun;
@@ -82,6 +85,7 @@ export const MonitorCreateDialog = ({
     setKind("http");
     setForm({ ...defaultForm, kind: "http", intervalSeconds: "30" });
     setFailAfter("3");
+    setAlerting(DEFAULT_ALERTING);
     setLocalError("");
     resetTest();
   }, [open, resetTest]);
@@ -128,6 +132,8 @@ export const MonitorCreateDialog = ({
     try {
       const heartbeat = kind === "heartbeat";
       onCreate({
+        auto_alert: alerting.autoAlert,
+        auto_incident: alerting.autoIncident,
         config: buildConfigPayload(form),
         confirmation_check_count: heartbeat ? 0 : Number(failAfter),
         interval_seconds: Number(form.intervalSeconds),
@@ -274,6 +280,7 @@ export const MonitorCreateDialog = ({
                       </div>
                     )}
                   </div>
+                  <AlertingSwitches value={alerting} onChange={setAlerting} />
                   {kind === "tcp" && (
                     <p className={hint}>
                       Orion opens a TCP connection and expects it to succeed. It sends no data.

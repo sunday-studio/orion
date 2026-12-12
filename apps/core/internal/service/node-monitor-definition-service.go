@@ -31,6 +31,9 @@ type NodeMonitorDefinitionInput struct {
 	Params          map[string]any
 	IntervalSeconds int
 	FailAfter       int
+	// AutoIncident and AutoAlert are the incident and alert switches; nil takes the server's defaults.
+	AutoIncident *bool
+	AutoAlert    *bool
 }
 
 // NodeMonitorDefinitionView adds the live state: waiting until the node reports under that name.
@@ -157,13 +160,20 @@ func (s *NodeService) CreateMonitorDefinition(nodeID string, in NodeMonitorDefin
 	if count >= maxDefinitionsPerNode {
 		return nil, fmt.Errorf("%w: at most %d per server", ErrDefinitionInvalid, maxDefinitionsPerNode)
 	}
+	autoIncident, autoAlert, err := resolveAutoFlags(in.AutoIncident, in.AutoAlert, node.DefaultAutoIncident, node.DefaultAutoAlert)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrDefinitionInvalid, err.Error())
+	}
 	raw, _ := json.Marshal(in.Params)
 	def := db.NodeMonitorDefinition{ID: utils.GenerateID("node_monitor_def"), NodeID: nodeID, Name: in.Name, CheckType: in.CheckType, Params: string(raw),
-		IntervalSeconds: in.IntervalSeconds, FailAfter: in.FailAfter, CreatedBy: actor, CreatedAt: time.Now().UTC()}
+		IntervalSeconds: in.IntervalSeconds, FailAfter: in.FailAfter, AutoIncident: autoIncident, AutoAlert: autoAlert, CreatedBy: actor, CreatedAt: time.Now().UTC()}
 	if err := s.db.Create(&def).Error; err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return nil, ErrDefinitionExists
 		}
+		return nil, err
+	}
+	if err := storeAutoFlags(s.db, &db.NodeMonitorDefinition{}, "id = ?", def.ID, autoIncident, autoAlert); err != nil {
 		return nil, err
 	}
 	return &def, nil
@@ -172,12 +182,12 @@ func (s *NodeService) CreateMonitorDefinition(nodeID string, in NodeMonitorDefin
 // UpdateMonitorDefinitions changes how often the given definitions run and how many failures
 // raise an alert, all or nothing. The definition ids and names stay, so the monitor keeps its
 // history; the node sees the new timing at its next sync. Zero leaves a value as it is.
-func (s *NodeService) UpdateMonitorDefinitions(nodeID string, ids []string, intervalSeconds, failAfter int) ([]db.NodeMonitorDefinition, error) {
+func (s *NodeService) UpdateMonitorDefinitions(nodeID string, ids []string, intervalSeconds, failAfter int, autoIncident, autoAlert *bool) ([]db.NodeMonitorDefinition, error) {
 	if len(ids) == 0 || len(ids) > maxDefinitionsPerNode {
 		return nil, fmt.Errorf("%w: choose between 1 and %d monitors", ErrDefinitionInvalid, maxDefinitionsPerNode)
 	}
-	if intervalSeconds == 0 && failAfter == 0 {
-		return nil, fmt.Errorf("%w: give interval_seconds or fail_after", ErrDefinitionInvalid)
+	if intervalSeconds == 0 && failAfter == 0 && autoIncident == nil && autoAlert == nil {
+		return nil, fmt.Errorf("%w: give interval_seconds, fail_after, auto_incident or auto_alert", ErrDefinitionInvalid)
 	}
 	if intervalSeconds != 0 || failAfter != 0 {
 		// Validate only what was given; the placeholder keeps the other value in range.
@@ -213,7 +223,14 @@ func (s *NodeService) UpdateMonitorDefinitions(nodeID string, ids []string, inte
 			if failAfter != 0 {
 				def.FailAfter = failAfter
 			}
-			if err := tx.Model(&db.NodeMonitorDefinition{}).Where("id = ?", def.ID).Updates(map[string]any{"interval_seconds": def.IntervalSeconds, "fail_after": def.FailAfter}).Error; err != nil {
+			if autoIncident != nil || autoAlert != nil {
+				nextIncident, nextAlert, err := resolveAutoFlags(autoIncident, autoAlert, def.AutoIncident, def.AutoAlert)
+				if err != nil {
+					return fmt.Errorf("%w: %s", ErrDefinitionInvalid, err.Error())
+				}
+				def.AutoIncident, def.AutoAlert = nextIncident, nextAlert
+			}
+			if err := tx.Model(&db.NodeMonitorDefinition{}).Where("id = ?", def.ID).Updates(map[string]any{"interval_seconds": def.IntervalSeconds, "fail_after": def.FailAfter, "auto_incident": def.AutoIncident, "auto_alert": def.AutoAlert}).Error; err != nil {
 				return err
 			}
 			out = append(out, def)
@@ -224,6 +241,11 @@ func (s *NodeService) UpdateMonitorDefinitions(nodeID string, ids []string, inte
 }
 
 func (s *NodeService) DeleteMonitorDefinition(nodeID, definitionID string) error {
+	// Deleting the default disk monitor keeps it gone: the server is marked so it is never recreated.
+	var existing db.NodeMonitorDefinition
+	if s.db.Select("created_by").Where("id = ? AND node_id = ?", definitionID, nodeID).Limit(1).Find(&existing).RowsAffected > 0 && existing.CreatedBy == defaultDiskMonitorActor {
+		s.db.Model(&db.Node{}).Where("id = ?", nodeID).Update("default_disk_monitor_dismissed", true)
+	}
 	res := s.db.Where("id = ? AND node_id = ?", definitionID, nodeID).Delete(&db.NodeMonitorDefinition{})
 	if res.Error != nil {
 		return res.Error

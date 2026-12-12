@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button, Callout, FieldPanel, Select, Skeleton, useToast } from "@/design-system";
+import type { AlertingValue } from "@/features/monitors/components/alerting-model";
+import { AlertingSwitches } from "@/features/monitors/components/alerting-switches";
 import { FAIL_AFTER, INTERVALS, everyLabel, withCurrent } from "@/features/monitors/node-timing";
 import {
   getListNodeMonitorDefinitionsQueryKey,
@@ -16,8 +18,13 @@ export const NodeMonitorTiming = ({ nodeId, monitorId }: { nodeId: string; monit
   const definition = (query.data?.definitions ?? []).find((item) => item.monitor_id === monitorId);
   const [interval, setInterval] = useState("60");
   const [failAfter, setFailAfter] = useState("2");
+  const [alerting, setAlerting] = useState<AlertingValue>({ autoIncident: true, autoAlert: true });
   useEffect(() => {
     if (!definition) return;
+    setAlerting({
+      autoIncident: definition.auto_incident !== false,
+      autoAlert: definition.auto_alert !== false,
+    });
     setInterval(String(definition.interval_seconds ?? 60));
     setFailAfter(String(definition.fail_after ?? 2));
   }, [definition]);
@@ -46,7 +53,9 @@ export const NodeMonitorTiming = ({ nodeId, monitorId }: { nodeId: string; monit
   }
   const dirty =
     interval !== String(definition.interval_seconds ?? 60) ||
-    failAfter !== String(definition.fail_after ?? 2);
+    failAfter !== String(definition.fail_after ?? 2) ||
+    alerting.autoIncident !== (definition.auto_incident !== false) ||
+    alerting.autoAlert !== (definition.auto_alert !== false);
   return (
     <FieldPanel title="Timing" aside="Applied by the Node at its next sync">
       <div className="grid grid-cols-2 gap-4">
@@ -71,6 +80,9 @@ export const NodeMonitorTiming = ({ nodeId, monitorId }: { nodeId: string; monit
           />
         </label>
       </div>
+      <div className="mt-4 border-t border-line pt-4">
+        <AlertingSwitches value={alerting} onChange={setAlerting} />
+      </div>
       <div className="mt-3 flex justify-end">
         <Button
           disabled={!dirty || save.isPending}
@@ -78,7 +90,12 @@ export const NodeMonitorTiming = ({ nodeId, monitorId }: { nodeId: string; monit
             save.mutate({
               id: nodeId,
               definitionId: definition.id ?? "",
-              data: { interval_seconds: Number(interval), fail_after: Number(failAfter) },
+              data: {
+                interval_seconds: Number(interval),
+                fail_after: Number(failAfter),
+                auto_incident: alerting.autoIncident,
+                auto_alert: alerting.autoAlert,
+              },
             })
           }
         >

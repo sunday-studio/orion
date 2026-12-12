@@ -23,7 +23,7 @@ type OrionEventResponse struct {
 }
 
 func nodeResponse(node db.Node) NodeResponse {
-	return NodeResponse{Labels: service.DecodeNodeLabels(node.Labels), Notes: node.Notes, CPUSeries: []float64{}, ID: node.ID, System: node.System, Name: node.Name, OS: node.OS, Platform: node.Platform, KernelVersion: node.KernelVersion, Arch: node.Arch, MaintenanceMode: node.InMaintenance(time.Now().UTC()), MaintenanceUntil: node.MaintenanceUntil, ReportingIntervalSeconds: node.ReportingIntervalSeconds, CreatedAt: node.CreatedAt, LastSeen: node.LastSeen, Location: node.Location.Data()}
+	return NodeResponse{Labels: service.DecodeNodeLabels(node.Labels), Notes: node.Notes, DefaultAutoIncident: node.DefaultAutoIncident, DefaultAutoAlert: node.DefaultAutoAlert, CPUSeries: []float64{}, ID: node.ID, System: node.System, Name: node.Name, OS: node.OS, Platform: node.Platform, KernelVersion: node.KernelVersion, Arch: node.Arch, MaintenanceMode: node.InMaintenance(time.Now().UTC()), MaintenanceUntil: node.MaintenanceUntil, ReportingIntervalSeconds: node.ReportingIntervalSeconds, CreatedAt: node.CreatedAt, LastSeen: node.LastSeen, Location: node.Location.Data()}
 }
 func nodeListResponse(row service.NodeListRow) NodeResponse {
 	response := nodeResponse(row.Node)
