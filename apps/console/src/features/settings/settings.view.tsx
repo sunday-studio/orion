@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Button, PageHeader } from "@/design-system";
 import { AuditTab } from "./tabs/audit-tab";
+import { EmailTab } from "./tabs/email-tab";
 import { GeneralTab } from "./tabs/general-tab";
 import { LifecycleTab } from "./tabs/lifecycle-tab";
 import { SecurityTab } from "./tabs/security-tab";
 import { SystemTab } from "./tabs/system-tab";
 
-export type SettingsSection = "general" | "lifecycle" | "security" | "system" | "audit";
+export type SettingsSection = "general" | "email" | "lifecycle" | "security" | "system" | "audit";
 
 const COPY: Record<SettingsSection, { title: string; description: string }> = {
   general: { title: "General", description: "Instance name, public URL and time." },
+  email: { title: "Email", description: "Resend API key and sender for alert and status page mail." },
   lifecycle: {
     title: "Data lifecycle",
     description: "How long Core keeps reports and logs before archiving them.",
@@ -41,6 +43,7 @@ export const SettingsPage = ({ section }: { section: SettingsSection }) => {
       />
       <div className="pt-3">
         {section === "general" && <GeneralTab />}
+        {section === "email" && <EmailTab />}
         {section === "lifecycle" && <LifecycleTab />}
         {section === "security" && <SecurityTab />}
         {section === "system" && <SystemTab />}

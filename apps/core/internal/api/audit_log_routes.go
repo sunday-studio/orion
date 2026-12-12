@@ -72,6 +72,7 @@ var auditRoutes = map[string]auditRoute{
 	"PUT /v1/settings/updates":                                     {Action: "settings_updates_changed", Text: "Changed update settings", Object: "setting", Param: ""},
 	"POST /v1/settings/updates/check":                              {Action: "update_check_run", Text: "Checked for updates", Object: "setting", Param: ""},
 	"POST /v1/settings/system/registration-token/rotate":           {Action: "registration_token_rotated", Text: "Rotated registration token", Object: "setting", Param: ""},
+	"PUT /v1/settings/email":                                       {Action: "settings_email_updated", Text: "Changed email settings", Object: "setting", Param: ""},
 	"POST /v1/settings/api-tokens":                                 {Action: "api_token_created", Text: "Created API token", Object: "api_token", Param: ""},
 	"DELETE /v1/settings/api-tokens/:id":                           {Action: "api_token_revoked", Text: "Revoked API token", Object: "api_token", Param: "id"},
 	"POST /v1/status-pages":                                        {Action: "status_page_created", Text: "Created status page", Object: "status_page", Param: ""},

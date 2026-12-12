@@ -167,6 +167,7 @@ function AppRouter() {
           <Route path="logs/apps/new" element={<ConnectAppPage />} />
           <Route path="logs/apps/:appId" element={<AppDetailPage />} />
           <Route path="settings/general" element={<SettingsPage section="general" />} />
+          <Route path="settings/email" element={<SettingsPage section="email" />} />
           <Route path="settings/lifecycle" element={<SettingsPage section="lifecycle" />} />
           <Route path="settings/security" element={<SettingsPage section="security" />} />
           <Route path="settings/system" element={<SettingsPage section="system" />} />

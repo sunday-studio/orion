@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { X } from "lucide-react";
-import { Input, Segmented, StatusBadge, useToast } from "@/design-system";
+import { Link } from "react-router-dom";
+import { Callout, Input, Segmented, StatusBadge, useToast } from "@/design-system";
 import {
   type ApiAlertChannelResponse,
   getGetAlertChannelRecipientsQueryKey,
   useAddAlertChannelRecipient,
+  useGetEmailSettings,
   useGetAlertChannelRecipients,
   useRemoveAlertChannelRecipient,
   useResendAlertChannelRecipient,
@@ -48,6 +50,7 @@ export const EmailForm = ({
   const toast = useToast();
   const queryClient = useQueryClient();
   const channelId = channel?.id ?? "";
+  const emailSettings = useGetEmailSettings();
   const saved = useGetAlertChannelRecipients(channelId, { query: { enabled: Boolean(channelId) } });
   const [typed, setTyped] = useState("");
   const refresh = () =>
@@ -97,6 +100,15 @@ export const EmailForm = ({
 
   return (
     <>
+      {emailSettings.data?.provider === "off" && (
+        <Callout tone="warn">
+          Email is not set up yet.{" "}
+          <Link className="underline" to="/settings/email">
+            Add a Resend API key in Settings, Email
+          </Link>{" "}
+          before alerts can be mailed.
+        </Callout>
+      )}
       <label className={label}>
         Name
         <Input

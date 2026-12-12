@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"net"
-	"net/mail"
 	"net/url"
 	"os"
 	"strconv"
@@ -91,6 +90,9 @@ type Config struct {
 	DiskWarnPercent     int
 	DiskCriticalPercent int
 	DiskMinFreeMB       int
+	// Resend is the default email transport; see email.go.
+	ResendAPIKey, EmailFrom, EmailFromName, EmailReplyTo string
+	emailOverride                                        *emailBox
 }
 
 // Load reads configuration from environment variables.
@@ -167,6 +169,10 @@ func Load() *Config {
 		AlertSMTPFrom:                  getEnv("ORION_ALERT_SMTP_FROM", ""),
 		AlertSMTPTLS:                   strings.ToLower(getEnv("ORION_ALERT_SMTP_TLS", "starttls")),
 		AlertEmailSecret:               getEnvOrFile("ORION_ALERT_EMAIL_SECRET"),
+		ResendAPIKey:                   getEnvOrFile("ORION_RESEND_API_KEY"),
+		EmailFrom:                      strings.TrimSpace(os.Getenv("ORION_EMAIL_FROM")),
+		EmailFromName:                  strings.TrimSpace(os.Getenv("ORION_EMAIL_FROM_NAME")),
+		EmailReplyTo:                   strings.TrimSpace(os.Getenv("ORION_EMAIL_REPLY_TO")),
 	}
 }
 
@@ -306,14 +312,8 @@ func (c *Config) Validate() error {
 	if c.CoreWorkerStaleSeconds <= 0 {
 		return &ValidationError{Msg: "ORION_WORKER_STALE_SECONDS must be > 0"}
 	}
-	if c.DiskWarnPercent < 0 || c.DiskWarnPercent > 100 || c.DiskCriticalPercent < 0 || c.DiskCriticalPercent > 100 || c.DiskMinFreeMB < 0 {
-		return &ValidationError{Msg: "ORION_DISK_WARN_PERCENT and ORION_DISK_CRITICAL_PERCENT must be between 0 and 100 and ORION_DISK_MIN_FREE_MB must be >= 0 (0 disables a level)"}
-	}
-	if c.DiskWarnPercent > 0 && c.DiskCriticalPercent > 0 && c.DiskWarnPercent >= c.DiskCriticalPercent {
-		return &ValidationError{Msg: "ORION_DISK_WARN_PERCENT must be lower than ORION_DISK_CRITICAL_PERCENT"}
-	}
-	if c.AlertMaxRepeats < 1 || c.AlertRepeatInterval <= 0 {
-		return &ValidationError{Msg: "ORION_ALERT_MAX_REPEATS must be >= 1 and ORION_ALERT_REPEAT_INTERVAL a positive duration such as 30m or 6h"}
+	if err := c.validateDiskAndAlertRepeats(); err != nil {
+		return err
 	}
 	if c.DataLifecycleSchedulerSeconds <= 0 {
 		return &ValidationError{Msg: "ORION_DATA_LIFECYCLE_SCHEDULER_SECONDS must be > 0"}
@@ -325,22 +325,8 @@ func (c *Config) Validate() error {
 		return &ValidationError{Msg: "ORION_ALERT_TLS_EXPIRY_DAYS must be >= 0"}
 	}
 	if c.PublicStatusMailEnabled {
-		if strings.TrimSpace(c.PublicStatusMailHost) == "" {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_HOST is required when ORION_PUBLIC_STATUS_MAIL_ENABLED is true"}
-		}
-		if c.PublicStatusMailPort <= 0 {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_PORT must be > 0 when ORION_PUBLIC_STATUS_MAIL_ENABLED is true"}
-		}
-		if strings.TrimSpace(c.PublicStatusMailFromEmail) == "" {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_FROM_EMAIL is required when ORION_PUBLIC_STATUS_MAIL_ENABLED is true"}
-		}
-		if _, err := mail.ParseAddress(strings.TrimSpace(c.PublicStatusMailFromEmail)); err != nil {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_FROM_EMAIL must be a valid email address"}
-		}
-		if strings.TrimSpace(c.PublicStatusMailReplyTo) != "" {
-			if _, err := mail.ParseAddress(strings.TrimSpace(c.PublicStatusMailReplyTo)); err != nil {
-				return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_REPLY_TO must be a valid email address"}
-			}
+		if err := c.validateStatusMailTransport(); err != nil {
+			return err
 		}
 		if err := validatePublicURLOrigin(c.PublicStatusURLOrigin); err != nil {
 			return err

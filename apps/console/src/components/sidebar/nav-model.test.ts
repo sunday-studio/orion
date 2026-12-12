@@ -59,7 +59,7 @@ test("Notify holds the alert pages and status pages", () => {
 });
 
 test("Settings pages", () => {
-  for (const section of ["general", "lifecycle", "security", "system", "audit"]) {
+  for (const section of ["general", "email", "lifecycle", "security", "system", "audit"]) {
     assert.deepEqual(active(`/settings/${section}`), { groupId: "settings", pageId: section });
   }
   assert.deepEqual(active("/settings"), { groupId: "settings", pageId: "general" });

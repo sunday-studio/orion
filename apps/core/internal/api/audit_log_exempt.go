@@ -25,6 +25,7 @@ var auditExempt = map[string]string{
 	"POST /v1/status-pages/:id/incidents/:incident_id/updates":                  "recorded by the status page service",
 	"POST /v1/status-pages/:id/subscribers/:subscriber_id/anonymize":            "recorded by the status page service",
 	"DELETE /v1/status-pages/:id/subscribers/:subscriber_id":                    "recorded by the status page service",
+	"POST /v1/settings/email/test":                                              "sends one test email, changes nothing",
 	"POST /v1/alerts/channels/:id/test":                                         "sends a test message, changes nothing",
 	"POST /v1/alerts/channels/test-run":                                         "dry run, changes nothing",
 	"POST /v1/alerts/channels/:id/recipients/:recipient_id/resend":              "re-sends a confirmation mail",

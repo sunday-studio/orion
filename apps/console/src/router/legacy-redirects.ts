@@ -4,7 +4,7 @@
  * No imports, so it can be unit-tested with `node --test`.
  */
 
-const SETTINGS_SECTIONS = new Set(["general", "lifecycle", "security", "system", "audit"]);
+const SETTINGS_SECTIONS = new Set(["general", "email", "lifecycle", "security", "system", "audit"]);
 const ALERT_SECTIONS = new Set(["channels", "rules", "routes"]);
 
 /** The query string without `key`, as `?a=b` or an empty string. */

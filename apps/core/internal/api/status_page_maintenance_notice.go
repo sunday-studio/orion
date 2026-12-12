@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"orion/core/internal/db"
+	mailer "orion/core/internal/mail"
 	"orion/core/internal/utils"
 	"strings"
 	"time"
@@ -83,18 +84,9 @@ func (s *Server) sendMaintenanceNotice(w db.StatusPageMaintenance, now time.Time
 		if err != nil {
 			continue
 		}
-		text := strings.Join([]string{
-			fmt.Sprintf("%s: scheduled maintenance", page.Title),
-			"",
-			w.Title,
-			fmt.Sprintf("From %s to %s (UTC)", w.StartsAt.UTC().Format("Jan 2, 15:04"), w.EndsAt.UTC().Format("Jan 2, 15:04")),
-			"Affected: " + strings.Join(list, ", "),
-			"",
-			w.Description,
-			"",
-			"Unsubscribe: " + unsubscribeURL,
-		}, "\n")
-		err = s.publicStatusMailSend(publicStatusMailMessage{To: destination, Subject: sanitizePublicStatusMailHeader(fmt.Sprintf("%s: scheduled maintenance, %s", page.Title, w.Title)), Text: text})
+		window := fmt.Sprintf("%s to %s (UTC)", w.StartsAt.UTC().Format("Jan 2, 15:04"), w.EndsAt.UTC().Format("Jan 2, 15:04"))
+		rendered := mailer.Maintenance(page.Title, w.Title, window, strings.Join(list, ", "), w.Description, unsubscribeURL)
+		err = s.publicStatusMailSend(publicStatusMailMessage{To: destination, Subject: rendered.Subject, Text: rendered.Text, HTML: rendered.HTML, FromName: page.Title, Headers: publicStatusUnsubscribeHeaders(unsubscribeURL)})
 		state := statusPageSubscriberDeliveryStateSent
 		if err != nil {
 			state = statusPageSubscriberDeliveryStateFailed

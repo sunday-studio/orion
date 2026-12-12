@@ -12,7 +12,9 @@ import (
 	"net/mail"
 	"net/smtp"
 	"net/url"
+	"orion/core/internal/config"
 	"orion/core/internal/db"
+	mailer "orion/core/internal/mail"
 	"orion/core/internal/utils"
 	"strings"
 	"time"
@@ -35,6 +37,11 @@ type publicStatusMailMessage struct {
 	To      string
 	Subject string
 	Text    string
+	// HTML is the rich twin of Text; only the Resend transport sends it.
+	HTML string
+	// FromName is the status page title, used as the sender name when none is configured.
+	FromName string
+	Headers  map[string]string
 }
 
 type publicStatusMailError struct {
@@ -53,18 +60,8 @@ func (s *Server) sendStatusPageSubscriberConfirmation(page db.StatusPage, destin
 	if err != nil {
 		return err
 	}
-	message := publicStatusMailMessage{
-		To:      destination,
-		Subject: sanitizePublicStatusMailHeader(fmt.Sprintf("Confirm your %s subscription", page.Title)),
-		Text: strings.Join([]string{
-			fmt.Sprintf("Confirm your subscription to %s.", page.Title),
-			"",
-			"Use this link to confirm your subscription:",
-			confirmationURL,
-			"",
-			"If you did not request this subscription, you can ignore this email.",
-		}, "\n"),
-	}
+	rendered := mailer.StatusSubscribeConfirm(page.Title, confirmationURL)
+	message := publicStatusMailMessage{To: destination, Subject: rendered.Subject, Text: rendered.Text, HTML: rendered.HTML, FromName: page.Title}
 	if err := s.publicStatusMailSend(message); err != nil {
 		return &publicStatusMailError{
 			code:    statusPageSubscriberDeliveryErrorPublicSenderFailed,
@@ -87,19 +84,9 @@ func (s *Server) sendStatusPageIncidentUpdateMail(page db.StatusPage, incident d
 	if err != nil {
 		return err
 	}
-	subject := sanitizePublicStatusMailHeader(fmt.Sprintf("%s: %s", page.Title, incident.Title))
-	text := strings.Join([]string{
-		fmt.Sprintf("%s status update", page.Title),
-		"",
-		incident.Title,
-		fmt.Sprintf("Status: %s", update.Status),
-		"",
-		update.Message,
-		"",
-		fmt.Sprintf("Incident: %s", incidentURL),
-		fmt.Sprintf("Unsubscribe: %s", unsubscribeURL),
-	}, "\n")
-	if err := s.publicStatusMailSend(publicStatusMailMessage{To: destination, Subject: subject, Text: text}); err != nil {
+	rendered := mailer.IncidentUpdate(page.Title, incident.Title, update.Status, update.Message, incidentURL, unsubscribeURL)
+	message := publicStatusMailMessage{To: destination, Subject: rendered.Subject, Text: rendered.Text, HTML: rendered.HTML, FromName: page.Title, Headers: publicStatusUnsubscribeHeaders(unsubscribeURL)}
+	if err := s.publicStatusMailSend(message); err != nil {
 		return &publicStatusMailError{
 			code:    statusPageSubscriberDeliveryErrorPublicSenderFailed,
 			summary: statusPageSubscriberDeliverySummaryPublicSenderFailed,
@@ -112,6 +99,9 @@ func (s *Server) sendStatusPageIncidentUpdateMail(page db.StatusPage, incident d
 func (s *Server) deliverPublicStatusMail(message publicStatusMailMessage) error {
 	if err := s.ensurePublicStatusMailConfigured(); err != nil {
 		return err
+	}
+	if s.cfg.Email().Provider == config.EmailProviderResend {
+		return s.deliverPublicStatusMailResend(message)
 	}
 	fromEmail := strings.TrimSpace(s.cfg.PublicStatusMailFromEmail)
 	address := fmt.Sprintf("%s:%d", strings.TrimSpace(s.cfg.PublicStatusMailHost), s.cfg.PublicStatusMailPort)
@@ -140,6 +130,9 @@ func (s *Server) publicStatusMailMessageBytes(message publicStatusMailMessage) [
 func (s *Server) ensurePublicStatusMailConfigured() error {
 	if s == nil || s.cfg == nil || !s.cfg.PublicStatusMailEnabled {
 		return publicStatusMailNotConfiguredError()
+	}
+	if s.cfg.Email().Provider == config.EmailProviderResend {
+		return s.ensurePublicStatusResendConfigured()
 	}
 	if strings.TrimSpace(s.cfg.PublicStatusMailHost) == "" ||
 		s.cfg.PublicStatusMailPort <= 0 ||

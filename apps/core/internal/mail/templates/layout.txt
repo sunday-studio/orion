@@ -1,0 +1,12 @@
+{{.Title}}
+{{range .Paragraphs}}
+{{.}}
+{{end}}{{if .Rows}}
+{{range .Rows}}{{.Label}}: {{.Value}}
+{{end}}{{end}}{{if .Button}}
+{{.Button.Label}}: {{.Button.URL}}
+{{end}}
+--
+{{range .Footer}}{{.}}
+{{end}}{{if .UnsubscribeURL}}Unsubscribe: {{.UnsubscribeURL}}
+{{end}}

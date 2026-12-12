@@ -933,6 +933,74 @@ definitions:
         example: event
         type: string
     type: object
+  internal_api.EmailSettings:
+    properties:
+      from:
+        description: From is the sender, for example Orion <alerts@example.com>. Its
+          domain must be verified in Resend.
+        example: Orion <alerts@example.com>
+        type: string
+      from_domain:
+        description: FromDomain is the domain of From, shown with the hint that it
+          must be verified in Resend.
+        example: example.com
+        type: string
+      from_source:
+        enum:
+        - settings
+        - environment
+        type: string
+      key_configured:
+        description: KeyConfigured is true when a Resend API key is set.
+        type: boolean
+      key_mask:
+        description: KeyMask is the key with its middle hidden, for example re_****abcd.
+        example: re_****abcd
+        type: string
+      key_source:
+        description: KeySource is environment (ORION_RESEND_API_KEY, read-only here)
+          or settings.
+        enum:
+        - settings
+        - environment
+        type: string
+      provider:
+        description: 'Provider is the transport in use: resend, smtp (legacy fallback)
+          or off.'
+        enum:
+        - resend
+        - smtp
+        - "off"
+        type: string
+      reply_to:
+        example: support@example.com
+        type: string
+      smtp_fallback:
+        description: SMTPFallback is true when the legacy ORION_ALERT_SMTP_* variables
+          are set; they are used only when no Resend key is set.
+        type: boolean
+    type: object
+  internal_api.EmailSettingsRequest:
+    properties:
+      from:
+        type: string
+      reply_to:
+        type: string
+      resend_api_key:
+        type: string
+    type: object
+  internal_api.EmailTestRequest:
+    properties:
+      to:
+        example: you@example.com
+        type: string
+    type: object
+  internal_api.EmailTestResult:
+    properties:
+      message_id:
+        example: 49a3999c-0ce1-4ea6-ab68-afcd6dc2e794
+        type: string
+    type: object
   internal_api.EnrollmentCreatedResponse:
     properties:
       claimed_at:
@@ -15547,6 +15615,115 @@ paths:
           schema:
             $ref: '#/definitions/orion_core_internal_utils.APIResponse'
       summary: Run data lifecycle rollup
+      tags:
+      - settings
+  /v1/settings/email:
+    get:
+      description: Which transport sends mail (Resend, the legacy SMTP fallback, or
+        off), whether a Resend API key is set (only a mask is returned, never the
+        key), whether it comes from the environment or Settings, and the sender. Resend
+        only sends from a domain verified in the Resend dashboard.
+      operationId: getEmailSettings
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_api.EmailSettings'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Get email settings
+      tags:
+      - settings
+    put:
+      consumes:
+      - application/json
+      description: Send only the fields to change. The Resend API key is stored encrypted
+        and takes effect on the API and the Worker without a restart. ORION_RESEND_API_KEY
+        and ORION_EMAIL_FROM win over saved values and make those fields read-only.
+        Not available to API tokens.
+      operationId: updateEmailSettings
+      parameters:
+      - description: Fields to change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.EmailSettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_api.EmailSettings'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Update email settings
+      tags:
+      - settings
+  /v1/settings/email/test:
+    post:
+      consumes:
+      - application/json
+      description: Sends the built-in test template to one address through the configured
+        Resend setup and returns the Resend message id. On failure the message carries
+        Resend's own error, for example an unverified sending domain. Not available
+        to API tokens.
+      operationId: sendTestEmail
+      parameters:
+      - description: Recipient
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.EmailTestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_api.EmailTestResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Send a test email
       tags:
       - settings
   /v1/settings/general:

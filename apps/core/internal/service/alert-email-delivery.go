@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"orion/core/internal/db"
+	mailer "orion/core/internal/mail"
 	"strings"
 	"time"
 )
@@ -36,10 +37,13 @@ func (s *AlertService) deliverEmailPayload(channel db.AlertChannel, deliveryID s
 		}
 		now := time.Now().UTC()
 		unsubscribe := AlertEmailLink(s.cfg, "unsubscribe", SignAlertEmailToken(s.cfg, AlertEmailPurposeUnsubscribe, recipient.ID, 0, now))
+		rendered := alertEmailRendered(payload, channel, unsubscribe)
 		message := AlertEmailMessage{
-			To:      recipient.Email,
-			Subject: strings.TrimSpace(strings.TrimSpace(channel.EmailSubjectPrefix) + " " + alertEmailSubject(payload)),
-			Text:    alertEmailBody(payload, unsubscribe),
+			To:             recipient.Email,
+			Subject:        rendered.Subject,
+			Text:           rendered.Text,
+			HTML:           rendered.HTML,
+			IdempotencyKey: deliveryID + ":" + recipient.ID,
 			Headers: map[string]string{
 				"List-Unsubscribe":      "<" + unsubscribe + ">",
 				"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -47,8 +51,8 @@ func (s *AlertService) deliverEmailPayload(channel db.AlertChannel, deliveryID s
 		}
 		if err := SendAlertEmail(s.cfg, message); err != nil {
 			failures = append(failures, fmt.Sprintf("%s: %v", recipient.Email, err))
-			if strings.HasPrefix(err.Error(), "smtp connect") {
-				break // server unreachable: the remaining recipients are retried on the next attempt
+			if emailSendShouldStop(err) {
+				break // server unreachable, rate limited or key rejected: the remaining recipients are retried on the next attempt
 			}
 			continue
 		}
@@ -60,39 +64,35 @@ func (s *AlertService) deliverEmailPayload(channel db.AlertChannel, deliveryID s
 		}
 	}
 	if len(failures) > 0 {
-		return newAlertDeliveryError("smtp", errors.New(strings.Join(failures, "; ")))
+		return newAlertDeliveryError(s.cfg.Email().Provider, errors.New(strings.Join(failures, "; ")))
 	}
 	return nil
 }
 
-func alertEmailSubject(p AlertPayload) string {
-	prefix := "[Orion]"
-	switch p.EventType {
+// alertEmailKind maps an alert event to the built-in template that renders it.
+func alertEmailKind(eventType string) string {
+	switch eventType {
 	case "incident_opened":
-		prefix = "[Orion] ALERT"
+		return "fired"
 	case "incident_resolved":
-		prefix = "[Orion] Resolved"
+		return "recovered"
 	case "test":
-		prefix = "[Orion] Test"
+		return "test"
 	}
-	return prefix + ": " + p.Incident.Title
+	return "update"
 }
 
-func alertEmailBody(p AlertPayload, unsubscribeURL string) string {
-	var b strings.Builder
-	title := p.Summary.Title
-	if title == "" {
-		title = p.Incident.Title
+func alertEmailRendered(p AlertPayload, channel db.AlertChannel, unsubscribe string) mailer.Rendered {
+	in := mailer.AlertInput{Kind: alertEmailKind(p.EventType), Title: p.Incident.Title, Heading: p.Summary.Title, Summary: p.Summary.Text,
+		Status: p.Incident.Status, Severity: p.Incident.Severity, IncidentID: p.Incident.ID, LatestEvent: p.Incident.LatestEvent,
+		OpenedAt: p.Incident.OpenedAt, SubjectPrefix: strings.TrimSpace(channel.EmailSubjectPrefix), UnsubscribeURL: unsubscribe}
+	return mailer.Alert(in)
+}
+
+func emailSendShouldStop(err error) bool {
+	var sendErr *mailer.SendError
+	if errors.As(err, &sendErr) {
+		return sendErr.Retryable || sendErr.Status == 401 || sendErr.Status == 403
 	}
-	fmt.Fprintf(&b, "%s\n\n", title)
-	if p.Summary.Text != "" {
-		fmt.Fprintf(&b, "%s\n\n", p.Summary.Text)
-	}
-	fmt.Fprintf(&b, "Status: %s\nSeverity: %s\nIncident: %s\n", p.Incident.Status, p.Incident.Severity, p.Incident.ID)
-	if p.Incident.LatestEvent != "" {
-		fmt.Fprintf(&b, "Latest event: %s\n", p.Incident.LatestEvent)
-	}
-	fmt.Fprintf(&b, "Opened: %s\n", p.Incident.OpenedAt.UTC().Format(time.RFC1123))
-	fmt.Fprintf(&b, "\n--\nYou receive this because you confirmed alert emails from Orion.\nUnsubscribe: %s\n", unsubscribeURL)
-	return b.String()
+	return strings.HasPrefix(err.Error(), "smtp connect")
 }
