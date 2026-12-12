@@ -135,7 +135,17 @@ A log alert rule watches one app and opens a normal Orion incident when its logs
 |---|---|---|
 | `threshold` | more than `threshold` matching entries arrive inside `window_seconds` | `severity >=error`, threshold 20, 5 minutes |
 | `absence` | no matching entry arrives inside the window (a new rule gets one full window first) | `event export.finished`, 1 hour |
+| `silence` | the app sent no logs at all for `window_seconds` (5 minutes to 7 days; filters are not allowed) | the app's **Alerts** tab, default 1 hour |
 
 Create rules with `POST /v1/logs/alerts` (`name`, `app_id`, `mode`, `severity`, `event`, `q`, `threshold`, `window_seconds`); list, change or delete them under `/v1/logs/alerts`. Disabling or deleting a rule resolves its open incident. Each rule is grouped on its own, so two rules firing at once page separately.
 
 To see logs around an incident use `GET /v1/incidents/{id}/logs` (the node's service logs, plus the app's logs when `app_id` is given or the incident came from a log alert rule): the window runs from 15 minutes before the incident opened to 5 minutes after it resolved.
+
+### Silence alert (no logs received)
+
+Open an app, then its **Alerts** tab, to turn on the opt-in silence alert and pick a threshold (5 minutes, 15 minutes, 1 hour, 6 hours, 24 hours, or a custom value up to 7 days). It is off by default and never created automatically. The API is `GET` and `PUT /v1/apps/{id}/silence-alert` (`enabled`, `threshold_seconds`); an app has at most one silence rule.
+
+- It reads the app's last ingest time, so it costs one row read per evaluation and works at any log volume.
+- Turning it on gives one full threshold of grace. An app that has never sent a log fires one threshold after you enable it, not before. Deleting an app's logs restarts that grace period instead of firing.
+- It recovers on the next evaluation after a log arrives, resolving the incident. Disabling or deleting the rule also resolves it.
+- Maintenance windows on the rule's monitor apply as for any monitor. Only logs are covered; metrics and traces are not.

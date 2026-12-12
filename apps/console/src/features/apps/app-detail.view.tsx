@@ -13,6 +13,7 @@ import {
 } from "@/design-system";
 import { getGetAppQueryKey, getListAppsQueryKey, useDeleteApp, useGetApp } from "@/orion-sdk";
 import { agoShort, appStatusLabel, appStatusTone } from "./app-format";
+import { AlertsTab } from "./tabs/alerts-tab";
 import { DisplayTab } from "./tabs/display-tab";
 import { IngestTab } from "./tabs/ingest-tab";
 import { RedactionTab } from "./tabs/redaction-tab";
@@ -23,6 +24,7 @@ const TABS = [
   { value: "retention", label: "Retention" },
   { value: "display", label: "Display" },
   { value: "redaction", label: "Redaction" },
+  { value: "alerts", label: "Alerts" },
 ] as const;
 
 export const AppDetailPage = () => {
@@ -108,6 +110,7 @@ export const AppDetailPage = () => {
       {active === "ingest" && <IngestTab appId={appId} appName={app.name ?? ""} />}
       {active === "retention" && <RetentionTab key={app.id} app={app} onSaved={refresh} />}
       {active === "display" && <DisplayTab key={app.id} app={app} onSaved={refresh} />}
+      {active === "alerts" && <AlertsTab key={app.id} appId={appId} />}
       {active === "redaction" && <RedactionTab key={app.id} app={app} onSaved={refresh} />}
       <ConfirmDialog
         open={deleting}

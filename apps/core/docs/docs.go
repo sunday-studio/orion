@@ -4210,6 +4210,140 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/apps/{id}/silence-alert": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The opt-in alert that fires when the app sends no logs for the threshold. Returns ` + "`" + `state` + "`" + ` off when no rule is enabled, with the default threshold, so the UI can render one card. ` + "`" + `silent_for_seconds` + "`" + ` counts from the last log, or from when the alert was enabled if the app never sent one.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "logs"
+                ],
+                "summary": "Get an app's silence alert",
+                "operationId": "getLogSilenceAlert",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "App ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_api.LogSilenceAlert"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates, updates, enables or disables the app's single silence rule (a log alert rule in ` + "`" + `silence` + "`" + ` mode). ` + "`" + `threshold_seconds` + "`" + ` is 300 to 604800 and defaults to 3600. Enabling gives one full threshold of grace; an app that never sent a log fires one threshold after enabling. Disabling resolves the open incident.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "logs"
+                ],
+                "summary": "Set an app's silence alert",
+                "operationId": "setLogSilenceAlert",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "App ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Silence alert settings",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.LogSilenceAlertRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_api.LogSilenceAlert"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/apps/{id}/test-log": {
             "post": {
                 "security": [
@@ -21251,11 +21385,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "mode": {
-                    "description": "Mode is \"threshold\" (fires when more than ` + "`" + `threshold` + "`" + ` entries match inside the window) or \"absence\" (fires when none match, for example a job that must log every hour).",
+                    "description": "Mode is \"threshold\" (fires when more than ` + "`" + `threshold` + "`" + ` entries match inside the window) or \"absence\" (fires when none match, for example a job that must log every hour) or \"silence\" (fires when the app sends no logs at all for ` + "`" + `window_seconds` + "`" + `; managed per app through the silence-alert route).",
                     "type": "string",
                     "enum": [
                         "threshold",
-                        "absence"
+                        "absence",
+                        "silence"
                     ]
                 },
                 "name": {
@@ -21308,7 +21443,8 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "threshold",
-                        "absence"
+                        "absence",
+                        "silence"
                     ]
                 },
                 "name": {
@@ -21341,7 +21477,8 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "threshold",
-                        "absence"
+                        "absence",
+                        "silence"
                     ]
                 },
                 "name": {
@@ -21811,6 +21948,60 @@ const docTemplate = `{
                 "LogSeverityError",
                 "LogSeverityFatal"
             ]
+        },
+        "internal_api.LogSilenceAlert": {
+            "type": "object",
+            "properties": {
+                "app_id": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "incident_id": {
+                    "description": "IncidentID is the open incident while firing.",
+                    "type": "string"
+                },
+                "last_ingest_at": {
+                    "type": "string"
+                },
+                "rule_id": {
+                    "description": "RuleID is empty until the alert has been enabled once.",
+                    "type": "string"
+                },
+                "silent_for_seconds": {
+                    "description": "SilentForSeconds is how long the app has been quiet; null while the alert is off.",
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "State is \"off\" when disabled, otherwise \"ok\" or \"firing\".",
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "ok",
+                        "firing"
+                    ]
+                },
+                "threshold_seconds": {
+                    "type": "integer",
+                    "example": 3600
+                }
+            }
+        },
+        "internal_api.LogSilenceAlertRequest": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "threshold_seconds": {
+                    "type": "integer",
+                    "example": 3600
+                }
+            }
         },
         "internal_api.LoginRequest": {
             "type": "object",

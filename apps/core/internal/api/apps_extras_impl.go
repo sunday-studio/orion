@@ -68,6 +68,10 @@ func (s *Server) purgeAppLogsImpl(c *gin.Context) {
 		return
 	}
 	s.db.Model(&db.App{}).Where("id = ?", app.ID).Update("last_ingest_at", nil)
+	// Clearing logs must not look like "never sent": restart the silence rule's grace period.
+	// This applies to disabled rules too, so re-enabling later still starts from now. A worker tick
+	// that loaded the rule before this update may still evaluate once with the old value.
+	s.db.Model(&db.LogAlertRule{}).Where("app_id = ? AND mode = ?", app.ID, "silence").Update("created_at", time.Now().UTC())
 	s.logger.Info("App logs purged", "app_id", app.ID, "deleted", deleted, "actor", frontendActorID(c))
 	utils.SuccessResponse(c, http.StatusOK, "Logs deleted", gin.H{"deleted": deleted})
 }

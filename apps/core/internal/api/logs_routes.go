@@ -10,6 +10,8 @@ func (s *Server) registerProductLogRoutes(frontend *gin.RouterGroup) {
 	frontend.GET("/apps/:id", s.getApp)
 	frontend.PATCH("/apps/:id", s.updateApp)
 	frontend.DELETE("/apps/:id", s.deleteApp)
+	frontend.GET("/apps/:id/silence-alert", s.getLogSilenceAlert)
+	frontend.PUT("/apps/:id/silence-alert", s.putLogSilenceAlert)
 	frontend.GET("/apps/:id/keys", s.listIngestKeys)
 	frontend.POST("/apps/:id/keys", s.createIngestKey)
 	frontend.DELETE("/apps/:id/keys/:key_id", s.revokeIngestKey)
