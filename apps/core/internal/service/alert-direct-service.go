@@ -1,7 +1,9 @@
 package service
 
 import (
+	"errors"
 	"fmt"
+	"net/url"
 	"time"
 )
 
@@ -60,7 +62,7 @@ func (s *AlertService) SendDirectNotification(n DirectNotification, now time.Tim
 			continue
 		}
 		if err := s.deliverWebhookPayload(channel, payload, &SendRecord{}); err != nil {
-			s.logger.Error("Direct alert notification failed", "channel", channel.Name, "error", err)
+			s.logger.Error("Direct alert notification failed", "channel", channel.Name, "error", redactURLError(err))
 			if firstErr == nil {
 				firstErr = fmt.Errorf("channel %s: %w", channel.Name, err)
 			}
@@ -69,4 +71,19 @@ func (s *AlertService) SendDirectNotification(n DirectNotification, now time.Tim
 		sent++
 	}
 	return sent, firstErr
+}
+
+// redactURLError strips the path, query and credentials from the URL that Go embeds
+// in request errors. Webhook URLs usually carry the secret (Slack and Discord tokens,
+// ?key= parameters), and these errors end up in logs and delivery history.
+func redactURLError(err error) error {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err
+	}
+	redacted := "(invalid url)"
+	if u, perr := url.Parse(urlErr.URL); perr == nil && u.Host != "" {
+		redacted = u.Scheme + "://" + u.Host
+	}
+	return &url.Error{Op: urlErr.Op, URL: redacted, Err: urlErr.Err}
 }

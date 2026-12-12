@@ -102,6 +102,7 @@ func TestStorageAlertIsSentDirectlyWhenReportWritesFail(t *testing.T) {
 	if err := svc.db.Migrator().DropTable(&db.MonitorReport{}); err != nil { // stand-in for "database or disk is full"
 		t.Fatal(err)
 	}
+	svc.cfg.AlertRepeatInterval = 15 * time.Minute
 	now := time.Now().UTC()
 	if err := svc.checkStorage(now); err == nil {
 		t.Fatal("checkStorage should surface the failed report write")
@@ -113,7 +114,7 @@ func TestStorageAlertIsSentDirectlyWhenReportWritesFail(t *testing.T) {
 	if hook.Calls() != 1 {
 		t.Fatalf("direct page repeated inside the rate limit window: %d calls", hook.Calls())
 	}
-	_ = svc.checkStorage(now.Add(directNotifyEvery + time.Second))
+	_ = svc.checkStorage(now.Add(svc.cfg.AlertRepeatInterval + time.Second))
 	if hook.Calls() != 2 {
 		t.Fatalf("direct page should repeat after the window, calls = %d", hook.Calls())
 	}

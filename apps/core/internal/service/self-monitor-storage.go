@@ -2,14 +2,13 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
 const (
 	coreStorageMonitorID   = "monitor-core-storage"
 	coreStorageMonitorName = "Core storage"
-	// directNotifyEvery is the minimum gap between direct (no-database) pages for one condition.
-	directNotifyEvery = 15 * time.Minute
 	// selfMonitorFailureAlertAfter: one failed check (a busy SQLite lock) is noise;
 	// this many in a row means Core cannot watch itself and a direct page goes out.
 	selfMonitorFailureAlertAfter = 2
@@ -47,6 +46,7 @@ func (s *SelfMonitorService) runCheck(ctx context.Context, now time.Time) {
 		s.status.LastError = ""
 		s.status.ConsecutiveFailures = 0
 		s.statusMu.Unlock()
+		s.resetDirect("self-monitor-check")
 		return
 	}
 	s.status.LastError = err.Error()
@@ -61,16 +61,12 @@ func (s *SelfMonitorService) runCheck(ctx context.Context, now time.Time) {
 	}
 }
 
-// notifyDirect sends a page that needs no database write, at most once per
-// directNotifyEvery for each key.
+// notifyDirect sends a page that needs no database write, within the per-condition
+// quota (ORION_ALERT_MAX_REPEATS, ORION_ALERT_REPEAT_INTERVAL; see allowDirect).
 func (s *SelfMonitorService) notifyDirect(key, title, text string, now time.Time) {
-	s.statusMu.Lock()
-	if last, ok := s.lastDirectAt[key]; ok && now.Sub(last) < directNotifyEvery {
-		s.statusMu.Unlock()
+	if !s.allowDirect(key, now) {
 		return
 	}
-	s.lastDirectAt[key] = now
-	s.statusMu.Unlock()
 
 	sent, err := s.alerts.SendDirectNotification(DirectNotification{Key: key, Title: title, Text: text, Severity: "critical"}, now)
 	switch {
@@ -102,7 +98,23 @@ func (s *SelfMonitorService) checkStorage(now time.Time) error {
 		}
 		return nil
 	}
-	status := EvaluateDisk(usage, s.cfg)
+	if usage.TotalBytes == 0 {
+		// Network and virtual mounts report zero blocks: there is no meaningful reading, so
+		// never alert on it.
+		s.statusMu.Lock()
+		first := !s.storageZeroWarned
+		s.storageZeroWarned = true
+		s.statusMu.Unlock()
+		if first {
+			s.logger.Warn("The Core data directory reports a zero-size filesystem (network or virtual mount); the storage alert is inactive", "path", s.cfg.DataDir)
+		}
+		return nil
+	}
+	status := s.holdDiskLevel(EvaluateDisk(usage, s.cfg))
+	s.diskLevel = status.Level
+	if status.Level == DiskLevelOK {
+		s.resetDirect("core-storage")
+	}
 
 	health := "up"
 	switch status.Level {
@@ -116,6 +128,11 @@ func (s *SelfMonitorService) checkStorage(now time.Time) error {
 
 	description := "Free space on Orion Core's data directory. Degraded or Down means the disk is filling up; when it is full Core cannot store reports or raise alerts."
 	if err := s.ensureSystemMonitor(coreStorageMonitorID, coreStorageMonitorName, "core-storage", description); err != nil {
+		if errors.Is(err, errSystemMonitorRemoved) {
+			// The user removed or disabled "Core storage" on purpose: leave it removed.
+			s.resetDirect("core-storage")
+			return s.resolveRemovedSystemMonitor(coreStorageMonitorID)
+		}
 		s.directStorageAlert(status, err, now)
 		return err
 	}

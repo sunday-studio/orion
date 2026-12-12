@@ -20,6 +20,9 @@ func (s *CoreMonitorManagementService) DeleteMonitor(monitorID string, keepHisto
 	if !errors.Is(err, ErrCoreManagedMonitorNotFound) {
 		return err
 	}
+	if isSelfMonitorMonitorID(monitorID) {
+		return s.deleteSelfMonitor(monitorID)
+	}
 	now := time.Now().UTC()
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var monitor db.Monitor
@@ -47,6 +50,34 @@ func (s *CoreMonitorManagementService) DeleteMonitor(monitorID string, keepHisto
 			"health":     "unknown",
 			"updated_at": now,
 			"deleted_at": now,
+		}).Error
+	})
+}
+
+// deleteSelfMonitor removes one of Core's own system monitors ("Core worker", "Core
+// storage") on request. It is soft-deleted and the self-monitor never recreates it or
+// reopens an incident; any open incident is resolved now.
+func (s *CoreMonitorManagementService) deleteSelfMonitor(monitorID string) error {
+	now := time.Now().UTC()
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		var monitor db.Monitor
+		if err := tx.Where("id = ? AND lifecycle <> ?", monitorID, "deleted").First(&monitor).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrMonitorNotFound
+			}
+			return err
+		}
+		if err := resolveIncidentsForRemovedMonitor(tx, s.logger, monitorID); err != nil {
+			return err
+		}
+		return tx.Model(&db.Monitor{}).Where("id = ?", monitorID).Updates(map[string]any{
+			"lifecycle":          "deleted",
+			"health":             "unknown",
+			"computed_health":    "unknown",
+			"incident_state":     "unknown",
+			"active_incident_id": "",
+			"updated_at":         now,
+			"deleted_at":         now,
 		}).Error
 	})
 }

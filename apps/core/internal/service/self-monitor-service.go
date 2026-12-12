@@ -54,9 +54,11 @@ type SelfMonitorService struct {
 
 	statusMu     sync.Mutex
 	status       SelfMonitorStatus
-	lastDirectAt map[string]time.Time
+	directQuotas map[string]directQuota
 
 	storageReadWarned bool
+	storageZeroWarned bool
+	diskLevel         DiskLevel                            // last reported level, for recovery hysteresis
 	readDisk          func(path string) (DiskUsage, error) // ReadDiskUsage; replaced in tests
 }
 
@@ -70,7 +72,7 @@ func NewSelfMonitorService(database *gorm.DB, logger *utils.Logger, cfg *config.
 		reports:      reports,
 		alerts:       NewAlertService(database, logger, cfg),
 		httpClient:   &http.Client{Timeout: 10 * time.Second},
-		lastDirectAt: map[string]time.Time{},
+		directQuotas: map[string]directQuota{},
 		readDisk:     ReadDiskUsage,
 	}
 }
@@ -111,6 +113,15 @@ func (s *SelfMonitorService) Check(ctx context.Context, now time.Time) error {
 // created the first time a Worker is seen and is never removed by retention, so
 // its existence is the durable marker that a Worker is expected.
 func (s *SelfMonitorService) checkWorker(ctx context.Context, now time.Time) error {
+	if s.cfg.WorkerNotExpected {
+		// ORION_WORKER_EXPECTED=false: nothing to watch. Keep delivering alerts from here.
+		s.resetDirect("core-worker")
+		if err := s.resolveRemovedSystemMonitor(coreWorkerMonitorID); err != nil {
+			return err
+		}
+		_, err := s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap)
+		return err
+	}
 	staleAfter := time.Duration(s.cfg.CoreWorkerStaleSeconds) * time.Second
 	diag, err := NewWorkerDiagnosticsService(s.db, s.logger).GetDiagnostics(ctx, staleAfter, now)
 	if err != nil {
@@ -136,7 +147,23 @@ func (s *SelfMonitorService) checkWorker(ctx context.Context, now time.Time) err
 
 	healthy := diag.OnlineCount > 0
 	if err := s.ensureWorkerMonitor(); err != nil {
+		if errors.Is(err, errSystemMonitorRemoved) {
+			// The user deleted or disabled the Core worker monitor on purpose: do not recreate
+			// it, close any open incident, and keep delivering alerts if the Worker is gone.
+			s.resetDirect("core-worker")
+			if rerr := s.resolveRemovedSystemMonitor(coreWorkerMonitorID); rerr != nil {
+				return rerr
+			}
+			if !healthy {
+				_, derr := s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap)
+				return derr
+			}
+			return nil
+		}
 		return err
+	}
+	if healthy {
+		s.resetDirect("core-worker")
 	}
 	health := "up"
 	if !healthy {
@@ -191,6 +218,9 @@ func (s *SelfMonitorService) ensureSystemMonitor(id, name, monitorType, descript
 	var existing db.Monitor
 	err := s.db.Where("id = ?", id).First(&existing).Error
 	if err == nil {
+		if existing.Lifecycle != "active" {
+			return errSystemMonitorRemoved
+		}
 		return nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
