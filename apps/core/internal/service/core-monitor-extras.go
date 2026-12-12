@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"orion/core/internal/db"
 	"orion/core/internal/utils"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +34,10 @@ func purgeMonitorsHistory(tx *gorm.DB, monitorIDs []string) error {
 	if len(monitorIDs) == 0 {
 		return nil
 	}
+	monitorIDs = slices.DeleteFunc(slices.Clone(monitorIDs), isSelfMonitorMonitorID)
+	if len(monitorIDs) == 0 {
+		return nil
+	}
 	steps := []*gorm.DB{
 		tx.Where("monitor_id IN ?", monitorIDs).Delete(&db.MonitorReport{}),
 		tx.Where("monitor_id IN ?", monitorIDs).Delete(&db.MonitorUptimeRollup{}),
@@ -54,7 +59,8 @@ func purgeMonitorsHistory(tx *gorm.DB, monitorIDs []string) error {
 func PurgeDeletedMonitors(database *gorm.DB, logger *utils.Logger, now time.Time) (int64, error) {
 	var ids []string
 	cutoff := now.AddDate(0, 0, -deletedMonitorHistoryDays)
-	if err := database.Model(&db.Monitor{}).Where("lifecycle = ? AND deleted_at <> ? AND deleted_at < ?", "deleted", time.Time{}, cutoff).Limit(200).Pluck("id", &ids).Error; err != nil {
+	// Self-monitor system monitors are never purged: the tombstone is what keeps them removed.
+	if err := database.Model(&db.Monitor{}).Where("lifecycle = ? AND deleted_at <> ? AND deleted_at < ? AND id NOT IN ?", "deleted", time.Time{}, cutoff, selfMonitorMonitorIDs).Limit(200).Pluck("id", &ids).Error; err != nil {
 		return 0, err
 	}
 	if len(ids) == 0 {

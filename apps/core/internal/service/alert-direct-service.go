@@ -87,3 +87,18 @@ func redactURLError(err error) error {
 	}
 	return &url.Error{Op: urlErr.Op, URL: redacted, Err: urlErr.Err}
 }
+
+// hasDirectChannel reports whether SendDirectNotification has an enabled webhook channel
+// subscribed to incident_opened to send to.
+func (s *AlertService) hasDirectChannel() bool {
+	channels, err := s.deliveryChannels()
+	if err != nil {
+		return false
+	}
+	for _, channel := range channels {
+		if channel.Enabled && channel.Type == "webhook" && subscribesToAlertEvent(channel, "incident_opened") {
+			return true
+		}
+	}
+	return false
+}

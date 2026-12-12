@@ -141,3 +141,43 @@ func TestRedactURLErrorStripsTokens(t *testing.T) {
 		t.Fatalf("unredacted: %s", msg)
 	}
 }
+
+func TestPurgedSelfMonitorsAreNotRecreated(t *testing.T) {
+	svc, _ := storageFixture(t, diskOf(10, 10))
+	now := time.Now().UTC()
+	recordWorkerHeartbeat(t, svc.db, now.Add(-time.Second))
+	if err := svc.Check(t.Context(), now); err != nil {
+		t.Fatal(err)
+	}
+	mgmt := NewCoreMonitorManagementService(svc.db, svc.logger, svc.cfg)
+	for _, id := range selfMonitorMonitorIDs {
+		if err := mgmt.DeleteMonitor(id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := now.AddDate(0, 0, deletedMonitorHistoryDays+10)
+	if _, err := PurgeDeletedMonitors(svc.db, svc.logger, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Check(t.Context(), later); err != nil {
+		t.Fatal(err)
+	}
+	var active, total int64
+	svc.db.Model(&db.Monitor{}).Where("id IN ?", selfMonitorMonitorIDs).Count(&total)
+	svc.db.Model(&db.Monitor{}).Where("id IN ? AND lifecycle = ?", selfMonitorMonitorIDs, "active").Count(&active)
+	if total != 2 || active != 0 {
+		t.Fatalf("after purge: rows=%d active=%d, want the 2 tombstones kept and none active", total, active)
+	}
+}
+
+func TestNoQuotaSpentWithoutWebhookChannel(t *testing.T) {
+	svc, hook, database := selfMonitorFixture(t)
+	database.Model(&db.AlertChannel{}).Where("1 = 1").Update("enabled", false)
+	now := time.Now().UTC()
+	svc.notifyDirect("core-storage", "t", "x", now)
+	database.Model(&db.AlertChannel{}).Where("1 = 1").Update("enabled", true)
+	svc.notifyDirect("core-storage", "t", "x", now.Add(time.Second))
+	if hook.Calls() != 1 {
+		t.Fatalf("calls=%d, want 1: a send with no channel must not start the cooldown", hook.Calls())
+	}
+}

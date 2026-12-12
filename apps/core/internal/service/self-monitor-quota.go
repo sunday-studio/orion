@@ -41,6 +41,9 @@ type directQuota struct {
 // ORION_ALERT_MAX_REPEATS have gone out for this incident and the previous one is at
 // least ORION_ALERT_REPEAT_INTERVAL old. Only resetDirect (recovery) starts a new count.
 func (s *SelfMonitorService) allowDirect(key string, now time.Time) bool {
+	if !s.alerts.hasDirectChannel() {
+		return false // nothing could be sent, so do not spend quota
+	}
 	maxRepeats, interval := s.cfg.AlertMaxRepeats, s.cfg.AlertRepeatInterval
 	if maxRepeats <= 0 {
 		maxRepeats = defaultAlertMaxRepeats
@@ -110,6 +113,9 @@ func (s *SelfMonitorService) holdDiskLevel(status DiskStatus) DiskStatus {
 	}
 	if lowered.DiskCriticalPercent > 0 {
 		lowered.DiskCriticalPercent = max(1, lowered.DiskCriticalPercent-diskRecoveryMarginPercent)
+	}
+	if lowered.DiskMinFreeMB > 0 {
+		lowered.DiskMinFreeMB += max(1, lowered.DiskMinFreeMB/10) // free space must clear the floor by 10%
 	}
 	held := EvaluateDisk(status.DiskUsage, &lowered)
 	if held.Level == DiskLevelCritical && prev == DiskLevelWarn {

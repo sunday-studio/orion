@@ -65,6 +65,9 @@ func (s *SelfMonitorService) runCheck(ctx context.Context, now time.Time) {
 // quota (ORION_ALERT_MAX_REPEATS, ORION_ALERT_REPEAT_INTERVAL; see allowDirect).
 func (s *SelfMonitorService) notifyDirect(key, title, text string, now time.Time) {
 	if !s.allowDirect(key, now) {
+		if !s.alerts.hasDirectChannel() {
+			s.logger.Error("Direct self-monitor notification had no webhook channel to use; configure an enabled webhook alert channel subscribed to incident_opened", "key", key)
+		}
 		return
 	}
 
