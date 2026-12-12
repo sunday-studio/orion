@@ -7,8 +7,8 @@ import {
   type ApiAlertChannelResponse,
   getGetAlertChannelRecipientsQueryKey,
   useAddAlertChannelRecipient,
-  useGetEmailSettings,
   useGetAlertChannelRecipients,
+  useGetEmailSettings,
   useRemoveAlertChannelRecipient,
   useResendAlertChannelRecipient,
 } from "@/orion-sdk";
