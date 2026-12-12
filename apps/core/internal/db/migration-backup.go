@@ -26,7 +26,7 @@ var freeDiskBytes = freeBytes
 // database. It returns the backups directory (empty when no backup was made) so
 // the caller can prune older copies once the migration has succeeded. The file
 // name includes nanoseconds and the PID so two processes upgrading at the same
-// moment (API and Worker) never collide. In-memory databases are skipped, and so
+// moment (API and Worker) never collide; callers hold the backup lock (lockMigrationBackups) around backup, migrate and prune. In-memory databases are skipped, and so
 // is the backup (with a loud warning, never an error) when keep is 0 or the data
 // disk has less free space than the database needs.
 func backupBeforeMigration(db *sql.DB, firstPendingVersion int, keep int, logger *utils.Logger) (string, error) {
@@ -51,20 +51,61 @@ func backupBeforeMigration(db *sql.DB, firstPendingVersion int, keep int, logger
 	if err := os.MkdirAll(backupDir, 0o700); err != nil {
 		return "", fmt.Errorf("create migration backup dir: %w", err)
 	}
+	// Leftovers of a crashed run (caller holds the backup lock); never counted as backups.
+	if partials, _ := filepath.Glob(filepath.Join(backupDir, "*.partial")); len(partials) > 0 {
+		for _, p := range partials {
+			os.Remove(p)
+		}
+	}
 	target := filepath.Join(backupDir, fmt.Sprintf("orion-pre-migrate-%06d-%s-%d.db", firstPendingVersion, time.Now().UTC().Format("20060102T150405.000000000Z"), os.Getpid()))
-	if _, err := db.Exec(fmt.Sprintf("VACUUM INTO '%s'", strings.ReplaceAll(target, "'", "''"))); err != nil {
-		os.Remove(target) // do not leave a partial copy filling the disk
+	// Write under a .partial name so a half-written file is never mistaken for, or pruned in favour of, a restore point.
+	partial := target + ".partial"
+	if _, err := db.Exec(fmt.Sprintf("VACUUM INTO '%s'", strings.ReplaceAll(partial, "'", "''"))); err != nil {
+		os.Remove(partial) // do not leave a partial copy filling the disk; older backups stay untouched
 		if isDiskFull(err) {
-			logger.Warn("SKIPPING pre-migration backup: disk full while writing it. Migrating WITHOUT a safety copy", "path", target, "error", err)
+			logger.Warn("SKIPPING pre-migration backup: disk full while writing it. Migrating WITHOUT a new safety copy (previous backup kept)", "path", target, "error", err)
 			return "", nil
 		}
 		return "", fmt.Errorf("back up database before migration: %w", err)
 	}
-	if err := os.Chmod(target, 0o600); err != nil {
-		return "", err
+	if err := syncAndPublish(partial, target); err != nil {
+		os.Remove(partial)
+		os.Remove(target)
+		if isDiskFull(err) {
+			logger.Warn("SKIPPING pre-migration backup: disk full while syncing it. Migrating WITHOUT a new safety copy (previous backup kept)", "path", target, "error", err)
+			return "", nil
+		}
+		return "", fmt.Errorf("finish pre-migration backup: %w", err)
 	}
 	logger.Info("Backed up database before migration", "path", target)
 	return backupDir, nil
+}
+
+// syncAndPublish fsyncs the finished copy, restricts it to 0600 and renames it to its final name,
+// so the file only matches the backup pattern once it is complete and durable.
+func syncAndPublish(partial, target string) error {
+	f, err := os.OpenFile(partial, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(partial, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(partial, target); err != nil {
+		return err
+	}
+	if d, err := os.Open(filepath.Dir(target)); err == nil { // make the rename durable; unsupported on Windows, ignore
+		d.Sync()
+		d.Close()
+	}
+	return nil
 }
 
 func isDiskFull(err error) bool {
