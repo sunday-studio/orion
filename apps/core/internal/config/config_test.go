@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestLoadCORSOriginsFromEnvironment(t *testing.T) {
@@ -152,6 +153,7 @@ func TestValidateAcceptsCompleteFrontendAuthConfig(t *testing.T) {
 		CoreWorkerHeartbeatSeconds:    15,
 		CoreWorkerStaleSeconds:        60,
 		DataLifecycleSchedulerSeconds: 3600,
+		AlertMaxRepeats:               3, AlertRepeatInterval: time.Hour,
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -169,6 +171,7 @@ func validRequiredFrontendAuthConfig() *Config {
 		CoreWorkerHeartbeatSeconds:    15,
 		CoreWorkerStaleSeconds:        60,
 		DataLifecycleSchedulerSeconds: 3600,
+		AlertMaxRepeats:               3, AlertRepeatInterval: time.Hour,
 	}
 }
 
@@ -190,6 +193,7 @@ func TestValidateRejectsInvalidWorkerDiagnosticsConfig(t *testing.T) {
 				CoreWorkerHeartbeatSeconds:    tt.heartbeatSeconds,
 				CoreWorkerStaleSeconds:        tt.staleSeconds,
 				DataLifecycleSchedulerSeconds: 3600,
+				AlertMaxRepeats:               3, AlertRepeatInterval: time.Hour,
 			}
 
 			if err := cfg.Validate(); err == nil {
@@ -228,12 +232,13 @@ func TestValidatePublicStatusMailConfig(t *testing.T) {
 		CoreWorkerHeartbeatSeconds:    15,
 		CoreWorkerStaleSeconds:        60,
 		DataLifecycleSchedulerSeconds: 3600,
-		PublicStatusMailEnabled:       true,
-		PublicStatusMailHost:          "smtp.example.com",
-		PublicStatusMailPort:          587,
-		PublicStatusMailFromEmail:     "status@example.com",
-		PublicStatusURLOrigin:         "https://status.example.com",
-		PublicStatusSubscriberSecret:  "subscriber-secret",
+		AlertMaxRepeats:               3, AlertRepeatInterval: time.Hour,
+		PublicStatusMailEnabled:      true,
+		PublicStatusMailHost:         "smtp.example.com",
+		PublicStatusMailPort:         587,
+		PublicStatusMailFromEmail:    "status@example.com",
+		PublicStatusURLOrigin:        "https://status.example.com",
+		PublicStatusSubscriberSecret: "subscriber-secret",
 	}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)

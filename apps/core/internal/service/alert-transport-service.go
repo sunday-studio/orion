@@ -89,7 +89,7 @@ func (s *AlertService) deliverWebhookPayload(channel db.AlertChannel, payload Al
 
 	request, err := http.NewRequest(http.MethodPost, channel.WebhookURL, bytes.NewReader(body))
 	if err != nil {
-		return newAlertDeliveryError("http_request", err)
+		return newAlertDeliveryError("http_request", redactURLError(err))
 	}
 	for name, value := range DecodeChannelHeaders(channel.HeadersJSON) {
 		request.Header.Set(name, value)
@@ -105,7 +105,7 @@ func (s *AlertService) deliverWebhookPayload(channel db.AlertChannel, payload Al
 
 	resp, err := s.httpClient.Do(request)
 	if err != nil {
-		return newAlertDeliveryError("http_request", err)
+		return newAlertDeliveryError("http_request", redactURLError(err))
 	}
 	defer resp.Body.Close()
 	rec.fromResponse(resp)

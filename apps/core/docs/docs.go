@@ -4377,7 +4377,7 @@ const docTemplate = `{
         },
         "/v1/diagnostics/core": {
             "get": {
-                "description": "Get Core runtime request, ingestion, report write, incident reconciliation, SQLite, and slow-operation diagnostics",
+                "description": "Get Core runtime request, ingestion, report write, incident reconciliation, SQLite, and slow-operation diagnostics, plus data-directory disk usage and self-monitor state",
                 "consumes": [
                     "application/json"
                 ],
@@ -4406,8 +4406,14 @@ const docTemplate = `{
                                                 "api": {
                                                     "type": "object"
                                                 },
+                                                "disk": {
+                                                    "$ref": "#/definitions/orion_core_internal_service.DiskStatus"
+                                                },
                                                 "metrics": {
                                                     "$ref": "#/definitions/orion_core_internal_service.RuntimeDiagnosticsSnapshot"
+                                                },
+                                                "self_monitor": {
+                                                    "$ref": "#/definitions/orion_core_internal_service.SelfMonitorStatus"
                                                 }
                                             }
                                         }
@@ -26396,6 +26402,51 @@ const docTemplate = `{
                 }
             }
         },
+        "orion_core_internal_service.DiskLevel": {
+            "type": "string",
+            "enum": [
+                "ok",
+                "warn",
+                "critical"
+            ],
+            "x-enum-varnames": [
+                "DiskLevelOK",
+                "DiskLevelWarn",
+                "DiskLevelCritical"
+            ]
+        },
+        "orion_core_internal_service.DiskStatus": {
+            "type": "object",
+            "properties": {
+                "critical_percent": {
+                    "type": "integer"
+                },
+                "free_bytes": {
+                    "type": "integer"
+                },
+                "level": {
+                    "$ref": "#/definitions/orion_core_internal_service.DiskLevel"
+                },
+                "min_free_mb": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                },
+                "used_percent": {
+                    "type": "number"
+                },
+                "warn_percent": {
+                    "type": "integer"
+                }
+            }
+        },
         "orion_core_internal_service.MonitorReportPayload": {
             "type": "object",
             "required": [
@@ -26992,6 +27043,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "operation": {
+                    "type": "string"
+                }
+            }
+        },
+        "orion_core_internal_service.SelfMonitorStatus": {
+            "type": "object",
+            "properties": {
+                "consecutive_failures": {
+                    "type": "integer"
+                },
+                "last_check_at": {
+                    "type": "string"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_success_at": {
                     "type": "string"
                 }
             }

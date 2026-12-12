@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Config holds runtime configuration from environment.
@@ -29,6 +30,7 @@ type Config struct {
 	CoreWorkerHeartbeatSeconds     int
 	CoreWorkerStaleSeconds         int
 	CoreWorkerConcurrency          int
+	WorkerNotExpected              bool
 	CoreMonitorAllowPrivateTargets bool
 	DataLifecycleSchedulerSeconds  int
 	AdminUsername                  string
@@ -55,6 +57,8 @@ type Config struct {
 	LoginRateLimitWindowSecs     int
 	AlertCooldownSeconds         int
 	AlertRecoveryNotifications   bool
+	AlertMaxRepeats              int
+	AlertRepeatInterval          time.Duration
 	AlertTLSExpiryDays           int
 	PublicStatusMailEnabled      bool
 	PublicStatusMailHost         string
@@ -80,6 +84,11 @@ type Config struct {
 	AlertSMTPFrom     string
 	AlertSMTPTLS      string // starttls | tls | none
 	AlertEmailSecret  string
+
+	// Core data-directory disk alert levels (see SelfMonitorService); 0 disables a level.
+	DiskWarnPercent     int
+	DiskCriticalPercent int
+	DiskMinFreeMB       int
 }
 
 // Load reads configuration from environment variables.
@@ -123,11 +132,17 @@ func Load() *Config {
 		InternalLogMaxStorageMB:        getEnvInt("ORION_INTERNAL_LOG_MAX_STORAGE_MB", 200),
 		MigrationBackupsKeep:           max(getEnvInt("ORION_MIGRATION_BACKUPS_KEEP", 1), 0),
 		DeadManURL:                     strings.TrimSpace(os.Getenv("ORION_DEADMAN_URL")),
+		DiskWarnPercent:                getEnvInt("ORION_DISK_WARN_PERCENT", 80),
+		DiskCriticalPercent:            getEnvInt("ORION_DISK_CRITICAL_PERCENT", 90),
+		DiskMinFreeMB:                  getEnvInt("ORION_DISK_MIN_FREE_MB", 500),
 		RegisterRateLimitPerMinute:     getEnvInt("ORION_REGISTER_RATE_LIMIT_PER_MINUTE", 30),
 		LoginRateLimitAttempts:         getEnvInt("ORION_LOGIN_RATE_LIMIT_ATTEMPTS", 5),
 		LoginRateLimitWindowSecs:       getEnvInt("ORION_LOGIN_RATE_LIMIT_WINDOW_SECONDS", 60),
 		AlertCooldownSeconds:           getEnvInt("ORION_ALERT_COOLDOWN_SECONDS", 300),
 		AlertRecoveryNotifications:     getEnvBool("ORION_ALERT_RECOVERY_NOTIFICATIONS", true),
+		AlertMaxRepeats:                getEnvInt("ORION_ALERT_MAX_REPEATS", 3),
+		AlertRepeatInterval:            getEnvDuration("ORION_ALERT_REPEAT_INTERVAL", 6*time.Hour),
+		WorkerNotExpected:              !getEnvBool("ORION_WORKER_EXPECTED", true),
 		AlertTLSExpiryDays:             getEnvInt("ORION_ALERT_TLS_EXPIRY_DAYS", 14),
 		PublicStatusMailEnabled:        getEnvBool("ORION_PUBLIC_STATUS_MAIL_ENABLED", false),
 		PublicStatusMailHost:           getEnv("ORION_PUBLIC_STATUS_MAIL_HOST", ""),
@@ -287,6 +302,15 @@ func (c *Config) Validate() error {
 	}
 	if c.CoreWorkerStaleSeconds <= 0 {
 		return &ValidationError{Msg: "ORION_WORKER_STALE_SECONDS must be > 0"}
+	}
+	if c.DiskWarnPercent < 0 || c.DiskWarnPercent > 100 || c.DiskCriticalPercent < 0 || c.DiskCriticalPercent > 100 || c.DiskMinFreeMB < 0 {
+		return &ValidationError{Msg: "ORION_DISK_WARN_PERCENT and ORION_DISK_CRITICAL_PERCENT must be between 0 and 100 and ORION_DISK_MIN_FREE_MB must be >= 0 (0 disables a level)"}
+	}
+	if c.DiskWarnPercent > 0 && c.DiskCriticalPercent > 0 && c.DiskWarnPercent >= c.DiskCriticalPercent {
+		return &ValidationError{Msg: "ORION_DISK_WARN_PERCENT must be lower than ORION_DISK_CRITICAL_PERCENT"}
+	}
+	if c.AlertMaxRepeats < 1 || c.AlertRepeatInterval <= 0 {
+		return &ValidationError{Msg: "ORION_ALERT_MAX_REPEATS must be >= 1 and ORION_ALERT_REPEAT_INTERVAL a positive duration such as 30m or 6h"}
 	}
 	if c.DataLifecycleSchedulerSeconds <= 0 {
 		return &ValidationError{Msg: "ORION_DATA_LIFECYCLE_SCHEDULER_SECONDS must be > 0"}

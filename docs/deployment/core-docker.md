@@ -286,6 +286,16 @@ Databases created before `auto_vacuum=INCREMENTAL` do not return space to the di
 `GET /v1/diagnostics/core` reports `sqlite.auto_vacuum: "none"`, run the one-off conversion described under
 [Retention and disk space](../sqlite-backup-restore.md#retention-and-disk-space).
 
+## Disk space and self-monitoring
+
+Core watches the volume holding `ORION_DATA_DIR` and raises an incident on the system monitor
+"Core storage" at 80% used (Degraded), at 90% used or below 500 MB free (Down); see
+`ORION_DISK_WARN_PERCENT`, `ORION_DISK_CRITICAL_PERCENT` and `ORION_DISK_MIN_FREE_MB`. Size the
+volume for the data you keep and configure at least one enabled webhook alert channel: when the disk
+is already full Core cannot write incidents, so it falls back to a direct webhook page that needs no
+database write. Set `ORION_DEADMAN_URL` as well so an outside service notices if Core stops entirely.
+A stopped Core worker keeps the "Core worker" monitor Down even after its status row ages out.
+
 ## Server Connection URL
 
 Servers need a stable `core_url` that points at this Core deployment.

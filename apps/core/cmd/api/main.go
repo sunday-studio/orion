@@ -113,6 +113,7 @@ func main() {
 	}
 
 	selfMonitor := service.NewSelfMonitorService(database, logger, cfg, server.RuntimeDiagnostics())
+	server.SetSelfMonitor(selfMonitor)
 	go selfMonitor.Run(ctx)
 
 	listenAddr := cfg.ListenAddress()

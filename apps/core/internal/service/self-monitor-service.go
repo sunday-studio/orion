@@ -29,8 +29,19 @@ const (
 //   - While the Worker is not online it also drains the alert queue itself
 //     (deliveries are leased, so this can never double-send), otherwise the page
 //     about the dead Worker would sit in a queue only the dead Worker empties.
+//   - It watches free space on the data directory and reports it as the system
+//     monitor "Core storage" (see self-monitor-storage.go).
 //   - It pings ORION_DEADMAN_URL (for example a healthchecks.io check) every
 //     minute; when Core itself dies the external service raises the alarm.
+//
+// Delivery when database writes fail: the normal pipeline (monitor report,
+// incident, alert_deliveries row, lease UPDATE, attempt INSERT) needs several
+// successful writes before anything is sent, so a full disk silences it. The
+// checks therefore fall back to AlertService.SendDirectNotification, which only
+// reads the alert channels and POSTs to webhook channels. Gaps that remain:
+// email channels are not used on that path, there is no retry, route filtering
+// or delivery history, and it is rate limited per condition. The dead-man ping
+// is the only signal that survives Core dying outright.
 type SelfMonitorService struct {
 	db         *gorm.DB
 	logger     *utils.Logger
@@ -40,18 +51,29 @@ type SelfMonitorService struct {
 	httpClient *http.Client
 
 	noWorkerWarning sync.Once
+
+	statusMu     sync.Mutex
+	status       SelfMonitorStatus
+	directQuotas map[string]directQuota
+
+	storageReadWarned bool
+	storageZeroWarned bool
+	diskLevel         DiskLevel                            // last reported level, for recovery hysteresis
+	readDisk          func(path string) (DiskUsage, error) // ReadDiskUsage; replaced in tests
 }
 
 func NewSelfMonitorService(database *gorm.DB, logger *utils.Logger, cfg *config.Config, diagnostics *RuntimeDiagnosticsService) *SelfMonitorService {
 	reports := NewReportService(database, logger, cfg)
 	reports.SetDiagnostics(diagnostics)
 	return &SelfMonitorService{
-		db:         database,
-		logger:     logger,
-		cfg:        cfg,
-		reports:    reports,
-		alerts:     NewAlertService(database, logger, cfg),
-		httpClient: &http.Client{Timeout: 10 * time.Second},
+		db:           database,
+		logger:       logger,
+		cfg:          cfg,
+		reports:      reports,
+		alerts:       NewAlertService(database, logger, cfg),
+		httpClient:   &http.Client{Timeout: 10 * time.Second},
+		directQuotas: map[string]directQuota{},
+		readDisk:     ReadDiskUsage,
 	}
 }
 
@@ -68,40 +90,86 @@ func (s *SelfMonitorService) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-check.C:
-			if err := s.Check(ctx, now.UTC()); err != nil {
-				s.logger.Error("Core self-monitor check failed", "error", err)
-			}
+			s.runCheck(ctx, now.UTC())
 		case <-ping.C:
 			s.pingDeadMan(ctx)
 		}
 	}
 }
 
-// Check records the Worker's liveness and, if the Worker is down, delivers pending alerts itself.
+// Check runs every self-monitor check: data-directory storage, then Worker
+// liveness. One check failing never stops the other from running.
 func (s *SelfMonitorService) Check(ctx context.Context, now time.Time) error {
+	storageErr := s.checkStorage(now)
+	workerErr := s.checkWorker(ctx, now)
+	return errors.Join(storageErr, workerErr)
+}
+
+// checkWorker records the Worker's liveness and, if the Worker is down, delivers pending alerts itself.
+//
+// A Worker that registered once and is now gone must stay loud: the retention job
+// prunes core_worker_statuses rows after worker_status_retention_days, so "no
+// rows" alone cannot mean "never had a Worker". The "Core worker" monitor is
+// created the first time a Worker is seen and is never removed by retention, so
+// its existence is the durable marker that a Worker is expected.
+func (s *SelfMonitorService) checkWorker(ctx context.Context, now time.Time) error {
+	if s.cfg.WorkerNotExpected {
+		// ORION_WORKER_EXPECTED=false: nothing to watch. Keep delivering alerts from here.
+		s.resetDirect("core-worker")
+		if err := s.resolveRemovedSystemMonitor(coreWorkerMonitorID); err != nil {
+			return err
+		}
+		_, err := s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap)
+		return err
+	}
 	staleAfter := time.Duration(s.cfg.CoreWorkerStaleSeconds) * time.Second
 	diag, err := NewWorkerDiagnosticsService(s.db, s.logger).GetDiagnostics(ctx, staleAfter, now)
 	if err != nil {
 		return err
 	}
+	workerGone := false
 	if diag.WorkerCount == 0 {
-		// No Worker has ever registered. There is nothing to watch, but alerts still
-		// have to go out (API-only runs, a forgotten Worker container); leases make
-		// this safe if a Worker does appear.
-		s.warnNoWorkerOnce()
-		_, err := s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap)
-		return err
+		var known int64
+		if err := s.db.Model(&db.Monitor{}).Where("id = ?", coreWorkerMonitorID).Count(&known).Error; err != nil {
+			return err
+		}
+		if known == 0 {
+			// No Worker has ever registered. There is nothing to watch, but alerts still
+			// have to go out (API-only runs, a forgotten Worker container); leases make
+			// this safe if a Worker does appear.
+			s.warnNoWorkerOnce()
+			_, err := s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap)
+			return err
+		}
+		workerGone = true
+		s.logger.Warn("A Core worker registered before but no worker status row exists any more (stopped and pruned); reporting the Core worker as down")
 	}
 
 	healthy := diag.OnlineCount > 0
 	if err := s.ensureWorkerMonitor(); err != nil {
+		if errors.Is(err, errSystemMonitorRemoved) {
+			// The user deleted or disabled the Core worker monitor on purpose: do not recreate
+			// it, close any open incident, and keep delivering alerts if the Worker is gone.
+			s.resetDirect("core-worker")
+			if rerr := s.resolveRemovedSystemMonitor(coreWorkerMonitorID); rerr != nil {
+				return rerr
+			}
+			if !healthy {
+				_, derr := s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap)
+				return derr
+			}
+			return nil
+		}
 		return err
+	}
+	if healthy {
+		s.resetDirect("core-worker")
 	}
 	health := "up"
 	if !healthy {
 		health = "down"
 	}
-	if _, err := s.reports.StoreMonitorReport(coreWorkerMonitorID, MonitorReportPayload{
+	_, reportErr := s.reports.StoreMonitorReport(coreWorkerMonitorID, MonitorReportPayload{
 		Timestamp: now.Format(time.RFC3339),
 		Health:    health,
 		Metrics: map[string]any{
@@ -109,19 +177,22 @@ func (s *SelfMonitorService) Check(ctx context.Context, now time.Time) error {
 			"type":                  "core-worker-liveness",
 			"workers_online":        diag.OnlineCount,
 			"workers_stale":         diag.StaleCount,
+			"workers_missing":       workerGone,
 			"stale_after_seconds":   int(staleAfter.Seconds()),
 			"oldest_heartbeat_secs": oldestHeartbeatAge(diag),
 		},
-	}); err != nil {
-		return err
+	})
+	if reportErr != nil && !healthy {
+		s.notifyDirect("core-worker", "Core worker is down and Core cannot record it",
+			"The Core worker is not running and Core could not store the report that would page about it ("+reportErr.Error()+"). Checks, heartbeat monitors and alert delivery are not running.", now)
 	}
 
+	var dispatchErr error
 	if !healthy {
-		if _, err := s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap); err != nil {
-			return err
-		}
+		// Drain even when the report write failed: earlier deliveries may still be due.
+		_, dispatchErr = s.alerts.ProcessDueDeliveries(selfMonitorDispatchCap)
 	}
-	return nil
+	return errors.Join(reportErr, dispatchErr)
 }
 
 func (s *SelfMonitorService) warnNoWorkerOnce() {
@@ -139,9 +210,17 @@ func oldestHeartbeatAge(diag CoreWorkerDiagnostics) int64 {
 }
 
 func (s *SelfMonitorService) ensureWorkerMonitor() error {
+	description := "Orion Core's own monitor worker. Down means checks, heartbeat monitors and alert delivery are not running."
+	return s.ensureSystemMonitor(coreWorkerMonitorID, coreWorkerMonitorName, "core-worker", description)
+}
+
+func (s *SelfMonitorService) ensureSystemMonitor(id, name, monitorType, description string) error {
 	var existing db.Monitor
-	err := s.db.Where("id = ?", coreWorkerMonitorID).First(&existing).Error
+	err := s.db.Where("id = ?", id).First(&existing).Error
 	if err == nil {
+		if existing.Lifecycle != "active" {
+			return errSystemMonitorRemoved
+		}
 		return nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -151,14 +230,13 @@ func (s *SelfMonitorService) ensureWorkerMonitor() error {
 	if err != nil {
 		return err
 	}
-	description := "Orion Core's own monitor worker. Down means checks, heartbeat monitors and alert delivery are not running."
 	return s.db.Create(&db.Monitor{
-		ID:                       coreWorkerMonitorID,
+		ID:                       id,
 		NodeID:                   owner.ID,
-		Name:                     coreWorkerMonitorName,
+		Name:                     name,
 		System:                   true,
 		Description:              &description,
-		Type:                     "core-worker",
+		Type:                     monitorType,
 		Lifecycle:                "active",
 		Health:                   "unknown",
 		ComputedHealth:           "unknown",
