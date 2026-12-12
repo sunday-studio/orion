@@ -19,14 +19,17 @@ export const EmailTab = () => {
   const data = query.data;
   const [key, setKey] = useState("");
   const [from, setFrom] = useState("");
+  const [fromName, setFromName] = useState("");
   const [replyTo, setReplyTo] = useState("");
   const [testTo, setTestTo] = useState("");
   const [testError, setTestError] = useState("");
 
   useEffect(() => {
     if (!data) return;
-    setFrom(data.from ?? "");
-    setReplyTo(data.reply_to ?? "");
+    // Only values saved in Settings are editable text; env defaults show as placeholders and hints.
+    setFrom(data.from_source === "settings" ? (data.from ?? "") : "");
+    setFromName(data.from_name_source === "settings" ? (data.from_name ?? "") : "");
+    setReplyTo(data.reply_to_source === "settings" ? (data.reply_to ?? "") : "");
   }, [data]);
 
   const save = useUpdateEmailSettings({
@@ -52,12 +55,24 @@ export const EmailTab = () => {
 
   if (query.isPending) return <Skeleton className="h-64 w-full rounded-xl" />;
   if (query.isError) return <Callout tone="down">Unable to load email settings.</Callout>;
-  const keyFromEnvironment = data?.key_source === "environment";
-  const fromFromEnvironment = data?.from_source === "environment";
+  const saved = {
+    key: data?.key_source === "settings",
+    from: data?.from_source === "settings" ? (data.from ?? "") : "",
+    fromName: data?.from_name_source === "settings" ? (data.from_name ?? "") : "",
+    replyTo: data?.reply_to_source === "settings" ? (data.reply_to ?? "") : "",
+  };
+  const envKeyHint = data?.env_key_configured
+    ? `Default from ORION_RESEND_API_KEY on the Core host${data.env_key_mask ? `: ${data.env_key_mask}` : ""}; saving a key here overrides it, clear it to use the environment.`
+    : "";
+  const envHint = (variable: string, value?: string) =>
+    value
+      ? `Default from ${variable} on the Core host: ${value}; saving a value here overrides it, clear it to use the environment.`
+      : "";
   const dirty =
     key.trim() !== "" ||
-    (!fromFromEnvironment && from.trim() !== (data?.from ?? "")) ||
-    replyTo.trim() !== (data?.reply_to ?? "");
+    from.trim() !== saved.from ||
+    fromName.trim() !== saved.fromName ||
+    replyTo.trim() !== saved.replyTo;
 
   return (
     <div className="flex flex-col">
@@ -86,41 +101,67 @@ export const EmailTab = () => {
         <Labeled
           label="Resend API key"
           hint={
-            keyFromEnvironment
-              ? "Set by ORION_RESEND_API_KEY on the Core host. Remove that variable to manage the key here."
-              : data?.key_configured
-                ? `Saved as ${data.key_mask}. Paste a new key to replace it.`
-                : "Create a key in the Resend dashboard (sending access is enough)."
+            saved.key
+              ? `Saved as ${data?.key_mask}. Paste a new key to replace it. ${envKeyHint}`.trim()
+              : envKeyHint || "Create a key in the Resend dashboard (sending access is enough)."
           }
         >
           <Input
             type="password"
             autoComplete="off"
             placeholder={data?.key_configured ? (data.key_mask ?? "") : "re_..."}
-            disabled={keyFromEnvironment}
             value={key}
             onChange={(e) => setKey(e.target.value)}
           />
         </Labeled>
+        {saved.key && (
+          <div>
+            <Button
+              variant="secondary"
+              disabled={save.isPending}
+              onClick={() => save.mutate({ data: { resend_api_key: "" } })}
+            >
+              {data?.env_key_configured ? "Use the environment key" : "Remove saved key"}
+            </Button>
+          </div>
+        )}
         <Labeled
           label="Sender"
           hint={
-            fromFromEnvironment
-              ? "Set by ORION_EMAIL_FROM on the Core host."
-              : data?.from_domain
-                ? `The domain ${data.from_domain} must be verified in Resend.`
-                : "For example Orion <alerts@example.com>. The domain must be verified in Resend."
+            envHint("ORION_EMAIL_FROM", data?.env_from) ||
+            (data?.from_domain
+              ? `The domain ${data.from_domain} must be verified in Resend.`
+              : "For example Orion <alerts@example.com>. The domain must be verified in Resend.")
           }
         >
           <Input
-            placeholder="Orion <alerts@example.com>"
-            disabled={fromFromEnvironment}
+            placeholder={data?.env_from || "Orion <alerts@example.com>"}
             value={from}
             onChange={(e) => setFrom(e.target.value)}
           />
         </Labeled>
-        <Labeled label="Reply-to (optional)">
-          <Input value={replyTo} onChange={(e) => setReplyTo(e.target.value)} />
+        <Labeled
+          label="Sender name (optional)"
+          hint={
+            envHint("ORION_EMAIL_FROM_NAME", data?.env_from_name) ||
+            "Used when the sender has no name. Orion by default."
+          }
+        >
+          <Input
+            placeholder={data?.env_from_name || "Orion"}
+            value={fromName}
+            onChange={(e) => setFromName(e.target.value)}
+          />
+        </Labeled>
+        <Labeled
+          label="Reply-to (optional)"
+          hint={envHint("ORION_EMAIL_REPLY_TO", data?.env_reply_to) || undefined}
+        >
+          <Input
+            placeholder={data?.env_reply_to ?? ""}
+            value={replyTo}
+            onChange={(e) => setReplyTo(e.target.value)}
+          />
         </Labeled>
       </SettingsSection>
       <SettingsSection
@@ -157,7 +198,8 @@ export const EmailTab = () => {
             save.mutate({
               data: {
                 ...(key.trim() ? { resend_api_key: key.trim() } : {}),
-                ...(fromFromEnvironment ? {} : { from: from.trim() }),
+                from: from.trim(),
+                from_name: fromName.trim(),
                 reply_to: replyTo.trim(),
               },
             })

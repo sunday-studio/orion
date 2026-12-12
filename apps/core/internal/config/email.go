@@ -19,6 +19,7 @@ const (
 type EmailOverride struct {
 	ResendAPIKey string
 	From         string
+	FromName     string
 	ReplyTo      string
 	// LinkSecret signs alert email links when neither ORION_ALERT_EMAIL_SECRET nor ORION_JWT_SECRET is set.
 	LinkSecret string
@@ -50,41 +51,62 @@ func (c *Config) savedEmail() EmailOverride {
 // EmailLinkSecret is the persisted fallback secret for signing email links ("" until Settings is loaded).
 func (c *Config) EmailLinkSecret() string { return c.savedEmail().LinkSecret }
 
-// EmailSettings is the effective email setup. Environment values win over Settings.
+// Where an effective email value comes from.
+const (
+	EmailSourceSettings = "settings"
+	EmailSourceEnv      = "env"
+	EmailSourceNone     = "none"
+)
+
+// EmailSettings is the effective email setup. A value saved in Settings overrides the matching
+// environment variable; clearing it in Settings falls back to the environment.
 type EmailSettings struct {
 	// Provider is resend, smtp (the legacy fallback) or off.
 	Provider string
 	APIKey   string
-	// KeySource is environment, settings or empty.
-	KeySource string
-	From      string
-	FromName  string
-	ReplyTo   string
-	// FromSource is environment, settings or empty.
+	// The *Source fields are settings, env or none (a built-in default or nothing).
+	KeySource  string
+	From       string
 	FromSource string
+	FromName   string
+	// FromNameSource is none when the built-in name "Orion" applies.
+	FromNameSource string
+	ReplyTo        string
+	ReplyToSource  string
 }
 
-// Email resolves the effective email setup: a Resend key (environment, else Settings) means Resend,
-// else the legacy SMTP variables mean SMTP, else mail is off.
+// EmailEnvDefaults are the values the environment supplies. They apply to every field Settings leaves empty.
+type EmailEnvDefaults struct {
+	APIKey, From, FromName, ReplyTo string
+}
+
+// EmailEnv returns the environment defaults (ORION_RESEND_API_KEY, ORION_EMAIL_FROM, ORION_EMAIL_FROM_NAME, ORION_EMAIL_REPLY_TO).
+func (c *Config) EmailEnv() EmailEnvDefaults {
+	return EmailEnvDefaults{APIKey: strings.TrimSpace(c.ResendAPIKey), From: strings.TrimSpace(c.EmailFrom),
+		FromName: strings.TrimSpace(c.EmailFromName), ReplyTo: strings.TrimSpace(c.EmailReplyTo)}
+}
+
+func pickEmail(saved, env string) (value, source string) {
+	switch {
+	case saved != "":
+		return saved, EmailSourceSettings
+	case env != "":
+		return env, EmailSourceEnv
+	}
+	return "", EmailSourceNone
+}
+
+// Email resolves the effective email setup, field by field: Settings, else the environment. A Resend
+// key means Resend, else the legacy SMTP variables mean SMTP, else mail is off.
 func (c *Config) Email() EmailSettings {
-	saved := c.savedEmail()
-	out := EmailSettings{FromName: c.EmailFromName, ReplyTo: c.EmailReplyTo, From: c.EmailFrom}
+	saved, env := c.savedEmail(), c.EmailEnv()
+	var out EmailSettings
+	out.APIKey, out.KeySource = pickEmail(strings.TrimSpace(saved.ResendAPIKey), env.APIKey)
+	out.From, out.FromSource = pickEmail(strings.TrimSpace(saved.From), env.From)
+	out.FromName, out.FromNameSource = pickEmail(strings.TrimSpace(saved.FromName), env.FromName)
+	out.ReplyTo, out.ReplyToSource = pickEmail(strings.TrimSpace(saved.ReplyTo), env.ReplyTo)
 	if out.FromName == "" {
 		out.FromName = "Orion"
-	}
-	switch {
-	case strings.TrimSpace(c.ResendAPIKey) != "":
-		out.APIKey, out.KeySource = strings.TrimSpace(c.ResendAPIKey), "environment"
-	case saved.ResendAPIKey != "":
-		out.APIKey, out.KeySource = saved.ResendAPIKey, "settings"
-	}
-	if out.From != "" {
-		out.FromSource = "environment"
-	} else if saved.From != "" {
-		out.From, out.FromSource = saved.From, "settings"
-	}
-	if out.ReplyTo == "" {
-		out.ReplyTo = saved.ReplyTo
 	}
 	switch {
 	case out.APIKey != "":

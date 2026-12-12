@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/mail"
+	"orion/core/internal/config"
 	mailer "orion/core/internal/mail"
 	"strings"
 )
@@ -36,7 +37,7 @@ func (s *Server) deliverPublicStatusMailResend(message publicStatusMailMessage) 
 		return publicStatusMailInvalidError()
 	}
 	// Without an explicit sender name, mail comes from the status page itself.
-	if parsed, perr := mail.ParseAddress(email.From); perr == nil && parsed.Name == "" && s.cfg.EmailFromName == "" && message.FromName != "" {
+	if parsed, perr := mail.ParseAddress(email.From); perr == nil && parsed.Name == "" && email.FromNameSource == config.EmailSourceNone && message.FromName != "" {
 		from.Name = sanitizePublicStatusMailHeader(message.FromName)
 	}
 	_, err = (&mailer.Resend{APIKey: email.APIKey}).Send(context.Background(), mailer.Message{

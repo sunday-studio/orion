@@ -6,22 +6,37 @@ import (
 	"time"
 )
 
-func TestEmailPrecedenceEnvironmentOverSettingsAndKeyFile(t *testing.T) {
+func TestEmailPrecedenceSettingsOverEnvironmentOverNone(t *testing.T) {
 	cfg := &Config{}
 	if cfg.Email().Provider != EmailProviderOff {
 		t.Fatal("empty config should have mail off")
 	}
-	cfg.SetEmailOverride(EmailOverride{ResendAPIKey: "re_saved", From: "saved@example.com", ReplyTo: "r@example.com"})
-	if e := cfg.Email(); e.Provider != EmailProviderResend || e.KeySource != "settings" || e.FromSource != "settings" || e.FromName != "Orion" {
-		t.Fatalf("settings = %+v", e)
-	}
-	cfg.ResendAPIKey, cfg.EmailFrom = " re_env ", "env@example.com"
-	if e := cfg.Email(); e.APIKey != "re_env" || e.KeySource != "environment" || e.From != "env@example.com" || e.FromSource != "environment" {
+	// Environment alone is the default.
+	cfg.ResendAPIKey, cfg.EmailFrom, cfg.EmailFromName, cfg.EmailReplyTo = " re_env ", "env@example.com", "Env Name", "env-reply@example.com"
+	e := cfg.Email()
+	if e.APIKey != "re_env" || e.KeySource != "env" || e.From != "env@example.com" || e.FromSource != "env" || e.FromName != "Env Name" || e.FromNameSource != "env" || e.ReplyTo != "env-reply@example.com" || e.ReplyToSource != "env" {
 		t.Fatalf("env = %+v", e)
 	}
-	addr, err := cfg.Email().FromAddress()
-	if err != nil || addr.String() != `"Orion" <env@example.com>` {
+	// Saved values override per field; the rest keeps falling back to the environment.
+	cfg.SetEmailOverride(EmailOverride{ResendAPIKey: "re_saved", From: "saved@example.com"})
+	e = cfg.Email()
+	if e.APIKey != "re_saved" || e.KeySource != "settings" || e.From != "saved@example.com" || e.FromSource != "settings" || e.FromName != "Env Name" || e.ReplyToSource != "env" {
+		t.Fatalf("settings over env = %+v", e)
+	}
+	addr, err := e.FromAddress()
+	if err != nil || addr.String() != `"Env Name" <saved@example.com>` {
 		t.Fatalf("from = %v %v", addr, err)
+	}
+	// Clearing Settings falls back to the environment again.
+	cfg.SetEmailOverride(EmailOverride{})
+	if e = cfg.Email(); e.APIKey != "re_env" || e.KeySource != "env" || e.From != "env@example.com" {
+		t.Fatalf("cleared = %+v", e)
+	}
+	// Settings alone, with no environment, and the built-in sender name.
+	bare := &Config{}
+	bare.SetEmailOverride(EmailOverride{ResendAPIKey: "re_saved", From: "s@example.com"})
+	if e = bare.Email(); e.KeySource != "settings" || e.FromName != "Orion" || e.FromNameSource != EmailSourceNone || e.ReplyToSource != EmailSourceNone {
+		t.Fatalf("settings only = %+v", e)
 	}
 }
 

@@ -102,14 +102,15 @@ func LoadEmailOverride(database *gorm.DB, warn func(msg string)) (config.EmailOv
 	if derr != nil && warn != nil {
 		warn("The Resend API key saved in Settings cannot be decrypted and is ignored; enter it again in Settings, Email")
 	}
-	return config.EmailOverride{ResendAPIKey: key, From: row.EmailFrom, ReplyTo: row.EmailReplyTo, LinkSecret: secret}, nil
+	return config.EmailOverride{ResendAPIKey: key, From: row.EmailFrom, FromName: row.EmailFromName, ReplyTo: row.EmailReplyTo, LinkSecret: secret}, nil
 }
 
 // EmailSettingsUpdate changes the saved setup; a nil field is left alone and an empty APIKey removes the key.
 type EmailSettingsUpdate struct {
-	APIKey  *string
-	From    *string
-	ReplyTo *string
+	APIKey   *string
+	From     *string
+	FromName *string
+	ReplyTo  *string
 }
 
 // SaveEmailSettings stores the update (the key encrypted) and returns the new saved setup.
@@ -130,6 +131,9 @@ func SaveEmailSettings(database *gorm.DB, update EmailSettingsUpdate) (config.Em
 	}
 	if update.From != nil {
 		changes["email_from"] = strings.TrimSpace(*update.From)
+	}
+	if update.FromName != nil {
+		changes["email_from_name"] = strings.TrimSpace(*update.FromName)
 	}
 	if update.ReplyTo != nil {
 		changes["email_reply_to"] = strings.TrimSpace(*update.ReplyTo)

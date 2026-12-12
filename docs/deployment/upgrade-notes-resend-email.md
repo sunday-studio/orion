@@ -17,7 +17,7 @@ status page subscriptions, incident updates and maintenance notices.
   Installs that already set one keep it, so existing links stay valid.
 - A key saved in Settings is stored encrypted with a key held in the same database. That keeps it out of casual
   exposure such as log files and plain-text dumps, but anyone who can read the database file can recover it, so protect the data
-  volume. `ORION_RESEND_API_KEY` wins over the saved key.
+  volume. A key saved in Settings overrides `ORION_RESEND_API_KEY`; clear it in Settings to fall back to the variable. The migration `000066_email_from_name` adds the saved sender name and runs on start.
 
 ## Not yet verified
 

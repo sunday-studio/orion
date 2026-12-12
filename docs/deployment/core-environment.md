@@ -62,14 +62,14 @@ The three must be set together. With `ORION_REQUIRE_FRONTEND_AUTH=true` (the Com
 
 ## Email (Resend)
 
-Orion sends alert mail and status page subscriber mail through [Resend](https://resend.com) and ships all the templates (HTML and plain text). The only thing you configure is a Resend API key and a sender address on a domain you verified in Resend (DNS records in the Resend dashboard). Set them here, or in **Settings, Email** in the Console, which saves the key encrypted in Core's database and applies it to the API and the Worker without a restart. If both are set, the environment wins and Settings shows those fields read-only.
+Orion sends alert mail and status page subscriber mail through [Resend](https://resend.com) and ships all the templates (HTML and plain text). The only thing you configure is a Resend API key and a sender address on a domain you verified in Resend (DNS records in the Resend dashboard). Set them here, or in **Settings, Email** in the Console, which saves the key encrypted in Core's database and applies it to the API and the Worker without a restart. The environment variables below are defaults: a value saved in Settings overrides the matching variable, clearing it in Settings falls back to the variable, and every field in Settings, Email stays editable even when a variable is set (Settings shows the variable's value as the default; the key only as a mask). Precedence per field: Settings, then environment, then none.
 
 | Variable | Default | Used by | What it does |
 |---|---|---|---|
-| `ORION_RESEND_API_KEY` | empty | both | Resend API key (`re_...`). `ORION_RESEND_API_KEY_FILE` reads it from a file (Docker or Kubernetes secrets). Not needed when you save the key in Settings, Email. When set in the environment, give it to both the API and the Worker. |
-| `ORION_EMAIL_FROM` | empty | both | Sender, `Name <alerts@your-verified-domain.com>`. Required before Resend can send; Resend rejects unverified domains. Can also be set in Settings, Email. |
-| `ORION_EMAIL_FROM_NAME` | `Orion` | both | Sender name used when `ORION_EMAIL_FROM` has none. Status page mail uses the page title when this is unset. |
-| `ORION_EMAIL_REPLY_TO` | empty | both | Optional Reply-To address. |
+| `ORION_RESEND_API_KEY` | empty | both | Resend API key (`re_...`). `ORION_RESEND_API_KEY_FILE` reads it from a file (Docker or Kubernetes secrets). Default for the key; a key saved in Settings, Email overrides it. Not needed when you save the key in Settings. When set in the environment, give it to both the API and the Worker. |
+| `ORION_EMAIL_FROM` | empty | both | Sender, `Name <alerts@your-verified-domain.com>`. Required before Resend can send; Resend rejects unverified domains. Default for the sender; Settings, Email overrides it. |
+| `ORION_EMAIL_FROM_NAME` | `Orion` | both | Sender name used when `ORION_EMAIL_FROM` has none. Status page mail uses the page title when neither this nor Settings, Email sets a name. Settings overrides it. |
+| `ORION_EMAIL_REPLY_TO` | empty | both | Optional Reply-To address; Settings, Email overrides it. |
 
 Selection order: a Resend key means Resend; otherwise the SMTP variables below (`ORION_ALERT_SMTP_*` for alerts, `ORION_PUBLIC_STATUS_MAIL_*` for status pages) keep working as a fallback; otherwise email is off. Use **Send test email** in Settings, Email to check the setup; it shows Resend's own error, for example an unverified domain. Email links need the Public Core URL (Settings, General or `ORION_PUBLIC_URL`). The link-signing secret is generated and stored automatically; `ORION_ALERT_EMAIL_SECRET` or `ORION_JWT_SECRET` still override it.
 

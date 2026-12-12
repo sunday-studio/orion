@@ -14366,7 +14366,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Which transport sends mail (Resend, the legacy SMTP fallback, or off), whether a Resend API key is set (only a mask is returned, never the key), whether it comes from the environment or Settings, and the sender. Resend only sends from a domain verified in the Resend dashboard.",
+                "description": "Which transport sends mail (Resend, the legacy SMTP fallback, or off), whether a Resend API key is set (only a mask is returned, never the key), where each value comes from (settings, env or none), the environment defaults, and the sender. Resend only sends from a domain verified in the Resend dashboard.",
                 "produces": [
                     "application/json"
                 ],
@@ -14402,7 +14402,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Send only the fields to change. The Resend API key is stored encrypted and takes effect on the API and the Worker without a restart. ORION_RESEND_API_KEY and ORION_EMAIL_FROM win over saved values and make those fields read-only. Not available to API tokens.",
+                "description": "Send only the fields to change. The Resend API key is stored encrypted and takes effect on the API and the Worker without a restart. Saved values override ORION_RESEND_API_KEY, ORION_EMAIL_FROM, ORION_EMAIL_FROM_NAME and ORION_EMAIL_REPLY_TO, which are only defaults; an empty value clears the saved one so the environment applies again. Not available to API tokens.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20211,8 +20211,29 @@ const docTemplate = `{
         "internal_api.EmailSettings": {
             "type": "object",
             "properties": {
+                "env_from": {
+                    "description": "EnvFrom is the ORION_EMAIL_FROM default.",
+                    "type": "string"
+                },
+                "env_from_name": {
+                    "description": "EnvFromName is the ORION_EMAIL_FROM_NAME default.",
+                    "type": "string"
+                },
+                "env_key_configured": {
+                    "description": "EnvKeyConfigured is true when ORION_RESEND_API_KEY is set; it is the default used when no key is saved in Settings.",
+                    "type": "boolean"
+                },
+                "env_key_mask": {
+                    "description": "EnvKeyMask is the environment default key with its middle hidden (no mask for API-token callers).",
+                    "type": "string",
+                    "example": "re_****abcd"
+                },
+                "env_reply_to": {
+                    "description": "EnvReplyTo is the ORION_EMAIL_REPLY_TO default.",
+                    "type": "string"
+                },
                 "from": {
-                    "description": "From is the sender, for example Orion \u003calerts@example.com\u003e. Its domain must be verified in Resend.",
+                    "description": "From is the effective sender, for example Orion \u003calerts@example.com\u003e. Its domain must be verified in Resend.",
                     "type": "string",
                     "example": "Orion \u003calerts@example.com\u003e"
                 },
@@ -20221,28 +20242,43 @@ const docTemplate = `{
                     "type": "string",
                     "example": "example.com"
                 },
+                "from_name": {
+                    "description": "FromName is the effective sender name used when From carries none (Orion unless set).",
+                    "type": "string",
+                    "example": "Orion"
+                },
+                "from_name_source": {
+                    "type": "string",
+                    "enum": [
+                        "settings",
+                        "env",
+                        "none"
+                    ]
+                },
                 "from_source": {
                     "type": "string",
                     "enum": [
                         "settings",
-                        "environment"
+                        "env",
+                        "none"
                     ]
                 },
                 "key_configured": {
-                    "description": "KeyConfigured is true when a Resend API key is set.",
+                    "description": "KeyConfigured is true when a Resend API key is in effect.",
                     "type": "boolean"
                 },
                 "key_mask": {
-                    "description": "KeyMask is the key with its middle hidden, for example re_****abcd.",
+                    "description": "KeyMask is the effective key with its middle hidden, for example re_****abcd.",
                     "type": "string",
                     "example": "re_****abcd"
                 },
                 "key_source": {
-                    "description": "KeySource is environment (ORION_RESEND_API_KEY, read-only here) or settings.",
+                    "description": "KeySource says where the effective key comes from: settings (saved here), env (ORION_RESEND_API_KEY) or none.",
                     "type": "string",
                     "enum": [
                         "settings",
-                        "environment"
+                        "env",
+                        "none"
                     ]
                 },
                 "provider": {
@@ -20258,6 +20294,15 @@ const docTemplate = `{
                     "type": "string",
                     "example": "support@example.com"
                 },
+                "reply_to_source": {
+                    "description": "ReplyToSource says where reply_to comes from.",
+                    "type": "string",
+                    "enum": [
+                        "settings",
+                        "env",
+                        "none"
+                    ]
+                },
                 "smtp_fallback": {
                     "description": "SMTPFallback is true when the legacy ORION_ALERT_SMTP_* variables are set; they are used only when no Resend key is set.",
                     "type": "boolean"
@@ -20268,6 +20313,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "from": {
+                    "type": "string"
+                },
+                "from_name": {
                     "type": "string"
                 },
                 "reply_to": {

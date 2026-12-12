@@ -64,3 +64,15 @@ func TestEnsureEmailSecretIsStableAndReadOnlyOnceSet(t *testing.T) {
 		t.Fatalf("ensureEmailSecret wrote %d times when the secret already existed", writes)
 	}
 }
+
+func TestSaveEmailSettingsStoresSenderNameAndClearsWithEmptyValues(t *testing.T) {
+	database := setupAlertServiceDatabase(t)
+	saved, err := SaveEmailSettings(database, EmailSettingsUpdate{APIKey: strPtr(testResendKey), From: strPtr("a@example.com"), FromName: strPtr(" Acme "), ReplyTo: strPtr("r@example.com")})
+	if err != nil || saved.ResendAPIKey != testResendKey || saved.FromName != "Acme" || saved.ReplyTo != "r@example.com" {
+		t.Fatalf("saved = %+v, %v", saved, err)
+	}
+	cleared, err := SaveEmailSettings(database, EmailSettingsUpdate{APIKey: strPtr(""), FromName: strPtr("")})
+	if err != nil || cleared.ResendAPIKey != "" || cleared.FromName != "" || cleared.From != "a@example.com" {
+		t.Fatalf("cleared = %+v, %v", cleared, err)
+	}
+}

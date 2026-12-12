@@ -10,30 +10,49 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// EmailSettings is the email setup. Resend is the default transport; the Resend API key is never returned, only a mask (and no mask at all for API-token callers).
+// EmailSettings is the effective email setup. Values saved in Settings override the environment variables
+// (ORION_RESEND_API_KEY, ORION_EMAIL_FROM, ORION_EMAIL_FROM_NAME, ORION_EMAIL_REPLY_TO), which act as defaults; every field stays editable.
+// The Resend API key is never returned, only a mask (and no mask at all for API-token callers).
 type EmailSettings struct {
 	// Provider is the transport in use: resend, smtp (legacy fallback) or off.
 	Provider string `json:"provider" enums:"resend,smtp,off"`
-	// KeyConfigured is true when a Resend API key is set.
+	// KeyConfigured is true when a Resend API key is in effect.
 	KeyConfigured bool `json:"key_configured"`
-	// KeyMask is the key with its middle hidden, for example re_****abcd.
+	// KeyMask is the effective key with its middle hidden, for example re_****abcd.
 	KeyMask string `json:"key_mask,omitempty" example:"re_****abcd"`
-	// KeySource is environment (ORION_RESEND_API_KEY, read-only here) or settings.
-	KeySource string `json:"key_source,omitempty" enums:"settings,environment"`
-	// From is the sender, for example Orion <alerts@example.com>. Its domain must be verified in Resend.
+	// KeySource says where the effective key comes from: settings (saved here), env (ORION_RESEND_API_KEY) or none.
+	KeySource string `json:"key_source" enums:"settings,env,none"`
+	// EnvKeyConfigured is true when ORION_RESEND_API_KEY is set; it is the default used when no key is saved in Settings.
+	EnvKeyConfigured bool `json:"env_key_configured"`
+	// EnvKeyMask is the environment default key with its middle hidden (no mask for API-token callers).
+	EnvKeyMask string `json:"env_key_mask,omitempty" example:"re_****abcd"`
+	// From is the effective sender, for example Orion <alerts@example.com>. Its domain must be verified in Resend.
 	From       string `json:"from" example:"Orion <alerts@example.com>"`
-	FromSource string `json:"from_source,omitempty" enums:"settings,environment"`
-	ReplyTo    string `json:"reply_to" example:"support@example.com"`
+	FromSource string `json:"from_source" enums:"settings,env,none"`
+	// EnvFrom is the ORION_EMAIL_FROM default.
+	EnvFrom string `json:"env_from,omitempty"`
+	// FromName is the effective sender name used when From carries none (Orion unless set).
+	FromName       string `json:"from_name" example:"Orion"`
+	FromNameSource string `json:"from_name_source" enums:"settings,env,none"`
+	// EnvFromName is the ORION_EMAIL_FROM_NAME default.
+	EnvFromName string `json:"env_from_name,omitempty"`
+	ReplyTo     string `json:"reply_to" example:"support@example.com"`
+	// ReplyToSource says where reply_to comes from.
+	ReplyToSource string `json:"reply_to_source" enums:"settings,env,none"`
+	// EnvReplyTo is the ORION_EMAIL_REPLY_TO default.
+	EnvReplyTo string `json:"env_reply_to,omitempty"`
 	// FromDomain is the domain of From, shown with the hint that it must be verified in Resend.
 	FromDomain string `json:"from_domain,omitempty" example:"example.com"`
 	// SMTPFallback is true when the legacy ORION_ALERT_SMTP_* variables are set; they are used only when no Resend key is set.
 	SMTPFallback bool `json:"smtp_fallback"`
 }
 
-// EmailSettingsRequest changes the saved email setup. Omitted fields are kept; an empty resend_api_key removes the saved key.
+// EmailSettingsRequest changes the values saved in Settings. Omitted fields are kept; an empty value clears the saved
+// value so the environment default applies again (or none, when the environment sets nothing).
 type EmailSettingsRequest struct {
 	ResendAPIKey *string `json:"resend_api_key"`
 	From         *string `json:"from"`
+	FromName     *string `json:"from_name"`
 	ReplyTo      *string `json:"reply_to"`
 }
 
@@ -48,13 +67,17 @@ type EmailTestResult struct {
 }
 
 func (s *Server) emailSettingsResponse(c *gin.Context) EmailSettings {
-	email := s.cfg.Email()
-	mask := service.MaskEmailKey(email.APIKey)
+	email, env := s.cfg.Email(), s.cfg.EmailEnv()
+	mask, envMask := service.MaskEmailKey(email.APIKey), service.MaskEmailKey(env.APIKey)
 	if isAPITokenCaller(c) {
-		mask = "" // API tokens learn only whether a key is set, never part of it
+		mask, envMask = "", "" // API tokens learn only whether a key is set, never part of it
 	}
 	out := EmailSettings{Provider: email.Provider, KeyConfigured: email.APIKey != "", KeyMask: mask, KeySource: email.KeySource,
-		From: email.From, FromSource: email.FromSource, ReplyTo: email.ReplyTo, SMTPFallback: strings.TrimSpace(s.cfg.AlertSMTPHost) != ""}
+		EnvKeyConfigured: env.APIKey != "", EnvKeyMask: envMask,
+		From: email.From, FromSource: email.FromSource, EnvFrom: env.From,
+		FromName: email.FromName, FromNameSource: email.FromNameSource, EnvFromName: env.FromName,
+		ReplyTo: email.ReplyTo, ReplyToSource: email.ReplyToSource, EnvReplyTo: env.ReplyTo,
+		SMTPFallback: strings.TrimSpace(s.cfg.AlertSMTPHost) != ""}
 	if addr, err := mail.ParseAddress(email.From); err == nil {
 		if _, domain, ok := strings.Cut(addr.Address, "@"); ok {
 			out.FromDomain = domain
@@ -89,10 +112,6 @@ func (s *Server) updateEmailSettingsImpl(c *gin.Context) {
 		return
 	}
 	if req.ResendAPIKey != nil {
-		if s.cfg.ResendAPIKey != "" {
-			utils.BadRequest(c, "The Resend API key is set by ORION_RESEND_API_KEY and cannot be changed here. Remove that variable to manage it in Settings.")
-			return
-		}
 		key := strings.TrimSpace(*req.ResendAPIKey)
 		if key != "" && (!strings.HasPrefix(key, "re_") || len(key) > 200 || strings.ContainsAny(key, " \t\r\n")) {
 			utils.BadRequest(c, "resend_api_key must be a Resend API key starting with re_")
@@ -101,16 +120,20 @@ func (s *Server) updateEmailSettingsImpl(c *gin.Context) {
 		req.ResendAPIKey = &key
 	}
 	if req.From != nil {
-		if s.cfg.EmailFrom != "" {
-			utils.BadRequest(c, "The sender is set by ORION_EMAIL_FROM and cannot be changed here.")
-			return
-		}
 		value := strings.TrimSpace(*req.From)
 		if _, err := mail.ParseAddress(value); value != "" && (err != nil || strings.ContainsAny(value, "\r\n")) {
 			utils.BadRequest(c, "from must be an email address, for example Orion <alerts@example.com>")
 			return
 		}
 		req.From = &value
+	}
+	if req.FromName != nil {
+		value := strings.TrimSpace(*req.FromName)
+		if len(value) > 100 || strings.ContainsAny(value, "\r\n<>\"") {
+			utils.BadRequest(c, "from_name must be a plain name of at most 100 characters")
+			return
+		}
+		req.FromName = &value
 	}
 	if req.ReplyTo != nil {
 		value := strings.TrimSpace(*req.ReplyTo)
@@ -120,7 +143,7 @@ func (s *Server) updateEmailSettingsImpl(c *gin.Context) {
 		}
 		req.ReplyTo = &value
 	}
-	saved, err := service.SaveEmailSettings(s.db, service.EmailSettingsUpdate{APIKey: req.ResendAPIKey, From: req.From, ReplyTo: req.ReplyTo})
+	saved, err := service.SaveEmailSettings(s.db, service.EmailSettingsUpdate{APIKey: req.ResendAPIKey, From: req.From, FromName: req.FromName, ReplyTo: req.ReplyTo})
 	if err != nil {
 		utils.InternalError(c, "Failed to save email settings", err)
 		return

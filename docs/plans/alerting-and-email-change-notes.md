@@ -71,7 +71,7 @@ because the new columns and the new index are ignored by older code. The Node ne
   domain in Settings, Email, then choose Send test email. Existing SMTP settings (`ORION_ALERT_SMTP_*`,
   `ORION_PUBLIC_STATUS_MAIL_*`) keep working until a Resend key is set.
 - **Variables:** `ORION_RESEND_API_KEY` (or `_FILE`), `ORION_EMAIL_FROM`, `ORION_EMAIL_FROM_NAME`,
-  `ORION_EMAIL_REPLY_TO`. A variable wins over a value saved in Settings.
+  `ORION_EMAIL_REPLY_TO`. The variables are defaults: a value saved in Settings overrides them, clearing it falls back to the variable, and Settings, Email is never read-only. `GET /v1/settings/email` reports a per-field source (`settings`, `env` or `none`) and the environment defaults (the key only as a mask, hidden from API tokens); `PUT` accepts `from_name` too and an empty value clears a saved one. A new migration (`000066`) adds the saved sender name.
 - **Link secret:** the email link-signing secret no longer has to be set; Core generates one in its database
   when neither `ORION_ALERT_EMAIL_SECRET` nor `ORION_JWT_SECRET` is set. Installs that set one keep it.
 - **Safety:** a key saved in Settings is stored encrypted with a key held in the same database, so protect the

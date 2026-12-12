@@ -11,7 +11,7 @@ var _ utils.APIResponse
 
 // getEmailSettings Email transport and sender.
 // @Summary      Get email settings
-// @Description  Which transport sends mail (Resend, the legacy SMTP fallback, or off), whether a Resend API key is set (only a mask is returned, never the key), whether it comes from the environment or Settings, and the sender. Resend only sends from a domain verified in the Resend dashboard.
+// @Description  Which transport sends mail (Resend, the legacy SMTP fallback, or off), whether a Resend API key is set (only a mask is returned, never the key), where each value comes from (settings, env or none), the environment defaults, and the sender. Resend only sends from a domain verified in the Resend dashboard.
 // @Tags         settings
 // @Produce      json
 // @Security     BearerAuth
@@ -22,7 +22,7 @@ func (s *Server) getEmailSettings(c *gin.Context) { s.getEmailSettingsImpl(c) }
 
 // updateEmailSettings Set the Resend API key and sender.
 // @Summary      Update email settings
-// @Description  Send only the fields to change. The Resend API key is stored encrypted and takes effect on the API and the Worker without a restart. ORION_RESEND_API_KEY and ORION_EMAIL_FROM win over saved values and make those fields read-only. Not available to API tokens.
+// @Description  Send only the fields to change. The Resend API key is stored encrypted and takes effect on the API and the Worker without a restart. Saved values override ORION_RESEND_API_KEY, ORION_EMAIL_FROM, ORION_EMAIL_FROM_NAME and ORION_EMAIL_REPLY_TO, which are only defaults; an empty value clears the saved one so the environment applies again. Not available to API tokens.
 // @Tags         settings
 // @Accept       json
 // @Produce      json
