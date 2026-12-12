@@ -26,9 +26,9 @@ export const AlertsTab = ({ appId }: { appId: string }) => {
   const alert = query.data;
   const saved = alert?.threshold_seconds ?? SILENCE_DEFAULT_SECONDS;
   const [choice, setChoice] = useState<string | null>(null);
-  const [minutes, setMinutes] = useState("");
+  const [minutes, setMinutes] = useState<string | null>(null);
   const shown = choice ?? thresholdChoice(saved);
-  const customMinutes = minutes || String(Math.round(saved / 60));
+  const customMinutes = minutes ?? String(Math.round(saved / 60));
   const pending =
     shown === CUSTOM_THRESHOLD ? customThresholdSeconds(customMinutes) : Number(shown);
 
@@ -37,7 +37,7 @@ export const AlertsTab = ({ appId }: { appId: string }) => {
       onSuccess: (next) => {
         queryClient.setQueryData(getGetLogSilenceAlertQueryKey(appId), next);
         setChoice(null);
-        setMinutes("");
+        setMinutes(null);
         toast.add({
           title: next.enabled ? "Silence alert saved" : "Silence alert turned off",
         });

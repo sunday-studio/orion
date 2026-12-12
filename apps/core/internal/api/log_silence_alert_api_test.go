@@ -84,3 +84,56 @@ func TestPurgeRestartsSilenceGrace(t *testing.T) {
 		t.Fatalf("created_at = %s, want reset to now", rule.CreatedAt)
 	}
 }
+
+func TestPatchCannotConvertToOrEditSilenceRules(t *testing.T) {
+	server := setupLogsServer(t, nil)
+	appID, _ := createAppWithKey(t, server, "patch-silence")
+	otherID, _ := createAppWithKey(t, server, "patch-other")
+	performJSONRequest(t, server, http.MethodPut, "/v1/apps/"+appID+"/silence-alert", gin.H{"enabled": true}, "")
+	var silence db.LogAlertRule
+	server.db.First(&silence, "app_id = ? AND mode = ?", appID, "silence")
+
+	// Converting another rule into silence (even for an app that already has one) is refused.
+	create := performJSONRequest(t, server, http.MethodPost, "/v1/logs/alerts", gin.H{"name": "t", "app_id": appID}, "")
+	var created struct {
+		Data struct {
+			Rule LogAlertRule `json:"rule"`
+		} `json:"data"`
+	}
+	json.Unmarshal(create.Body.Bytes(), &created)
+	for _, body := range []gin.H{{"mode": "silence"}, {"mode": "silence", "window_seconds": 600}} {
+		if code := performJSONRequest(t, server, http.MethodPatch, "/v1/logs/alerts/"+created.Data.Rule.ID, body, "").Code; code != http.StatusBadRequest {
+			t.Errorf("convert to silence %v status %d, want 400", body, code)
+		}
+	}
+	// A silence rule cannot be converted away, disabled or re-enabled through PATCH.
+	for _, body := range []gin.H{{"mode": "threshold"}, {"enabled": false}, {"enabled": true}, {"window_seconds": 600}} {
+		if code := performJSONRequest(t, server, http.MethodPatch, "/v1/logs/alerts/"+silence.ID, body, "").Code; code != http.StatusBadRequest {
+			t.Errorf("patch silence rule %v status %d, want 400", body, code)
+		}
+	}
+	// Creating silence for another app still works.
+	if code := performJSONRequest(t, server, http.MethodPost, "/v1/logs/alerts", gin.H{"name": "s", "app_id": otherID, "mode": "silence", "window_seconds": 600}, "").Code; code != http.StatusCreated {
+		t.Errorf("create silence status %d, want 201", code)
+	}
+	var after db.LogAlertRule
+	server.db.First(&after, "id = ?", silence.ID)
+	if after.Mode != "silence" || !after.Enabled {
+		t.Fatalf("silence rule changed: %+v", after)
+	}
+}
+
+func TestSilenceReenableRestartsGrace(t *testing.T) {
+	server := setupLogsServer(t, nil)
+	appID, _ := createAppWithKey(t, server, "reenable")
+	path := "/v1/apps/" + appID + "/silence-alert"
+	performJSONRequest(t, server, http.MethodPut, path, gin.H{"enabled": true}, "")
+	performJSONRequest(t, server, http.MethodPut, path, gin.H{"enabled": false}, "")
+	server.db.Model(&db.LogAlertRule{}).Where("app_id = ?", appID).Update("created_at", time.Now().Add(-48*time.Hour))
+	performJSONRequest(t, server, http.MethodPut, path, gin.H{"enabled": true}, "")
+	var rule db.LogAlertRule
+	server.db.First(&rule, "app_id = ?", appID)
+	if time.Since(rule.CreatedAt) > time.Minute || rule.State != "ok" {
+		t.Fatalf("created_at %s state %s, want reset to now and ok", rule.CreatedAt, rule.State)
+	}
+}

@@ -139,6 +139,12 @@ func (s *Server) updateLogAlertRuleImpl(c *gin.Context) {
 		return
 	}
 	wasEnabled := rule.Enabled
+	// Silence rules are managed only through PUT /v1/apps/{id}/silence-alert, which keeps their
+	// invariants (one per app, grace after enabling, incident retirement).
+	if rule.Mode == service.LogAlertModeSilence || req.Mode == service.LogAlertModeSilence {
+		utils.BadRequest(c, "silence rules are managed with PUT /v1/apps/{id}/silence-alert; they cannot be edited or converted here")
+		return
+	}
 	if strings.TrimSpace(req.Name) != "" {
 		rule.Name = strings.TrimSpace(req.Name)
 	}

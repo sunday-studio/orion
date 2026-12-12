@@ -84,3 +84,22 @@ func TestLogSilenceEvaluationDoesNotNeedTheLogStore(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestLogSilenceFiringThenClearLogsResolvesOnNextEvaluation(t *testing.T) {
+	f := newLogAlertFixture(t)
+	rule := f.rule(t, db.LogAlertRule{Name: "cleared", Mode: LogAlertModeSilence, WindowSeconds: 300, CreatedAt: f.now.Add(-time.Hour)})
+	if _, err := f.svc.Evaluate(rule, f.now); err != nil || rule.State != "firing" {
+		t.Fatalf("state %s err %v, want firing", rule.State, err)
+	}
+	// Clear-logs: last_ingest_at is nulled and created_at is bumped to now.
+	f.setLastIngest(nil)
+	f.database.Model(&db.LogAlertRule{}).Where("id = ?", rule.ID).Update("created_at", f.now)
+	var live db.LogAlertRule
+	f.database.First(&live, "id = ?", rule.ID)
+	if changed, err := f.svc.Evaluate(&live, f.now.Add(time.Minute)); err != nil || !changed || live.State != "ok" {
+		t.Fatalf("after clear: changed %v state %s err %v, want ok", changed, live.State, err)
+	}
+	if got := f.incidentsFor(rule)[0].Status; got != "resolved" {
+		t.Fatalf("incident status = %q, want resolved", got)
+	}
+}

@@ -116,7 +116,10 @@ func (s *Server) putLogSilenceAlertImpl(c *gin.Context) {
 			rule.CreatedAt, rule.State = now, "ok"
 		}
 		rule.Enabled, rule.UpdatedAt = *req.Enabled, now
-		if err := s.db.Save(rule).Error; err != nil {
+		if err := s.db.Model(&db.LogAlertRule{}).Where("id = ?", rule.ID).Updates(map[string]any{
+			"name": rule.Name, "window_seconds": rule.WindowSeconds, "enabled": rule.Enabled,
+			"state": rule.State, "created_at": rule.CreatedAt, "updated_at": rule.UpdatedAt,
+		}).Error; err != nil {
 			utils.InternalError(c, "Failed to update the silence alert", err)
 			return
 		}
