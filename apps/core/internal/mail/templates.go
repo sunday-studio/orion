@@ -42,9 +42,9 @@ type view struct {
 }
 
 const (
-	accentAlert = "#dc2626"
-	accentOK    = "#16a34a"
-	accentInfo  = "#2563eb"
+	accentAlert = "#111827"
+	accentOK    = "#111827"
+	accentInfo  = "#111827"
 )
 
 func render(subject string, v view) Rendered {
