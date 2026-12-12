@@ -33,6 +33,7 @@ func (s *Server) applyInstanceSettings() {
 	if row, err := s.loadInstanceSettings(); err == nil {
 		s.cfg.SetPublicURLOverride(row.PublicURL)
 	}
+	s.applyEmailSettings()
 }
 
 // effectiveRegistrationToken is the secret nodes register with: the one rotated in Settings, else ORION_ENROLLMENT_TOKEN.

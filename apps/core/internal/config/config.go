@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"net"
-	"net/mail"
 	"net/url"
 	"os"
 	"strconv"
@@ -78,6 +77,9 @@ type Config struct {
 	AlertSMTPFrom     string
 	AlertSMTPTLS      string // starttls | tls | none
 	AlertEmailSecret  string
+	// Resend is the default email transport; see email.go.
+	ResendAPIKey, EmailFrom, EmailFromName, EmailReplyTo string
+	emailOverride                                        *emailBox
 }
 
 // Load reads configuration from environment variables.
@@ -146,6 +148,10 @@ func Load() *Config {
 		AlertSMTPFrom:                  getEnv("ORION_ALERT_SMTP_FROM", ""),
 		AlertSMTPTLS:                   strings.ToLower(getEnv("ORION_ALERT_SMTP_TLS", "starttls")),
 		AlertEmailSecret:               getEnvOrFile("ORION_ALERT_EMAIL_SECRET"),
+		ResendAPIKey:                   getEnvOrFile("ORION_RESEND_API_KEY"),
+		EmailFrom:                      strings.TrimSpace(os.Getenv("ORION_EMAIL_FROM")),
+		EmailFromName:                  strings.TrimSpace(os.Getenv("ORION_EMAIL_FROM_NAME")),
+		EmailReplyTo:                   strings.TrimSpace(os.Getenv("ORION_EMAIL_REPLY_TO")),
 	}
 }
 
@@ -295,22 +301,8 @@ func (c *Config) Validate() error {
 		return &ValidationError{Msg: "ORION_ALERT_TLS_EXPIRY_DAYS must be >= 0"}
 	}
 	if c.PublicStatusMailEnabled {
-		if strings.TrimSpace(c.PublicStatusMailHost) == "" {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_HOST is required when ORION_PUBLIC_STATUS_MAIL_ENABLED is true"}
-		}
-		if c.PublicStatusMailPort <= 0 {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_PORT must be > 0 when ORION_PUBLIC_STATUS_MAIL_ENABLED is true"}
-		}
-		if strings.TrimSpace(c.PublicStatusMailFromEmail) == "" {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_FROM_EMAIL is required when ORION_PUBLIC_STATUS_MAIL_ENABLED is true"}
-		}
-		if _, err := mail.ParseAddress(strings.TrimSpace(c.PublicStatusMailFromEmail)); err != nil {
-			return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_FROM_EMAIL must be a valid email address"}
-		}
-		if strings.TrimSpace(c.PublicStatusMailReplyTo) != "" {
-			if _, err := mail.ParseAddress(strings.TrimSpace(c.PublicStatusMailReplyTo)); err != nil {
-				return &ValidationError{Msg: "ORION_PUBLIC_STATUS_MAIL_REPLY_TO must be a valid email address"}
-			}
+		if err := c.validateStatusMailTransport(); err != nil {
+			return err
 		}
 		if err := validatePublicURLOrigin(c.PublicStatusURLOrigin); err != nil {
 			return err

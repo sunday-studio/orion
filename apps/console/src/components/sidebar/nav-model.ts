@@ -68,6 +68,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     icon: "settings",
     pages: [
       { id: "general", label: "General", to: "/settings/general" },
+      { id: "email", label: "Email", to: "/settings/email" },
       { id: "lifecycle", label: "Data lifecycle", to: "/settings/lifecycle" },
       { id: "security", label: "Security", to: "/settings/security" },
       { id: "system", label: "System", to: "/settings/system" },
@@ -88,7 +89,7 @@ const inGroup = (groupId: string, pageId: string): ActiveNav => ({ groupId, page
 const within = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
-const SETTINGS_PAGES = new Set(["general", "lifecycle", "security", "system", "audit"]);
+const SETTINGS_PAGES = new Set(["general", "email", "lifecycle", "security", "system", "audit"]);
 
 const logsPage = (search: string): string => {
   const tab = new URLSearchParams(search).get("tab");

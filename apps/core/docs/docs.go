@@ -14219,6 +14219,176 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/settings/email": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Which transport sends mail (Resend, the legacy SMTP fallback, or off), whether a Resend API key is set (only a mask is returned, never the key), whether it comes from the environment or Settings, and the sender. Resend only sends from a domain verified in the Resend dashboard.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get email settings",
+                "operationId": "getEmailSettings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_api.EmailSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Send only the fields to change. The Resend API key is stored encrypted and takes effect on the API and the Worker without a restart. ORION_RESEND_API_KEY and ORION_EMAIL_FROM win over saved values and make those fields read-only. Not available to API tokens.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Update email settings",
+                "operationId": "updateEmailSettings",
+                "parameters": [
+                    {
+                        "description": "Fields to change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_api.EmailSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/settings/email/test": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sends the built-in test template to one address through the configured Resend setup and returns the Resend message id. On failure the message carries Resend's own error, for example an unverified sending domain. Not available to API tokens.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Send a test email",
+                "operationId": "sendTestEmail",
+                "parameters": [
+                    {
+                        "description": "Recipient",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_api.EmailTestResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/orion_core_internal_utils.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/settings/general": {
             "get": {
                 "security": [
@@ -19881,6 +20051,94 @@ const docTemplate = `{
                     "description": "TitleField is the attribute shown as the row title instead of the body.",
                     "type": "string",
                     "example": "event"
+                }
+            }
+        },
+        "internal_api.EmailSettings": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "description": "From is the sender, for example Orion \u003calerts@example.com\u003e. Its domain must be verified in Resend.",
+                    "type": "string",
+                    "example": "Orion \u003calerts@example.com\u003e"
+                },
+                "from_domain": {
+                    "description": "FromDomain is the domain of From, shown with the hint that it must be verified in Resend.",
+                    "type": "string",
+                    "example": "example.com"
+                },
+                "from_source": {
+                    "type": "string",
+                    "enum": [
+                        "settings",
+                        "environment"
+                    ]
+                },
+                "key_configured": {
+                    "description": "KeyConfigured is true when a Resend API key is set.",
+                    "type": "boolean"
+                },
+                "key_mask": {
+                    "description": "KeyMask is the key with its middle hidden, for example re_****abcd.",
+                    "type": "string",
+                    "example": "re_****abcd"
+                },
+                "key_source": {
+                    "description": "KeySource is environment (ORION_RESEND_API_KEY, read-only here) or settings.",
+                    "type": "string",
+                    "enum": [
+                        "settings",
+                        "environment"
+                    ]
+                },
+                "provider": {
+                    "description": "Provider is the transport in use: resend, smtp (legacy fallback) or off.",
+                    "type": "string",
+                    "enum": [
+                        "resend",
+                        "smtp",
+                        "off"
+                    ]
+                },
+                "reply_to": {
+                    "type": "string",
+                    "example": "support@example.com"
+                },
+                "smtp_fallback": {
+                    "description": "SMTPFallback is true when the legacy ORION_ALERT_SMTP_* variables are set; they are used only when no Resend key is set.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.EmailSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "type": "string"
+                },
+                "reply_to": {
+                    "type": "string"
+                },
+                "resend_api_key": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.EmailTestRequest": {
+            "type": "object",
+            "properties": {
+                "to": {
+                    "type": "string",
+                    "example": "you@example.com"
+                }
+            }
+        },
+        "internal_api.EmailTestResult": {
+            "type": "object",
+            "properties": {
+                "message_id": {
+                    "type": "string",
+                    "example": "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"
                 }
             }
         },

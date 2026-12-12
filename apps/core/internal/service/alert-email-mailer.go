@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
@@ -24,13 +25,42 @@ type AlertEmailMessage struct {
 	To      string
 	Subject string
 	Text    string
+	// HTML is the rich twin of Text. Both transports send it as multipart/alternative.
+	HTML    string
 	Headers map[string]string
+	// IdempotencyKey lets Resend drop a repeat of the same send (alert deliveries use deliveryID:recipientID).
+	IdempotencyKey string
 }
 
-// AlertEmailConfigured reports whether Core can send alert mail.
+// AlertEmailConfigured reports whether Core can send mail. Resend (a key from the environment or
+// Settings) is the default; the ORION_ALERT_SMTP_* variables remain as a fallback.
 func AlertEmailConfigured(cfg *config.Config) error {
-	if cfg == nil || strings.TrimSpace(cfg.AlertSMTPHost) == "" || cfg.AlertSMTPPort <= 0 || strings.TrimSpace(cfg.AlertSMTPFrom) == "" {
-		return errors.New("email alerts are not configured: set ORION_ALERT_SMTP_HOST, ORION_ALERT_SMTP_PORT and ORION_ALERT_SMTP_FROM")
+	if cfg == nil {
+		return errAlertEmailOff
+	}
+	switch email := cfg.Email(); email.Provider {
+	case config.EmailProviderResend:
+		if _, err := email.FromAddress(); err != nil {
+			return errors.New("set the sender address in Settings, Email (or ORION_EMAIL_FROM); it must be on a domain verified in Resend")
+		}
+	case config.EmailProviderSMTP:
+		if err := alertSMTPConfigured(cfg); err != nil {
+			return err
+		}
+	default:
+		return errAlertEmailOff
+	}
+	if alertEmailSecret(cfg) == "" || strings.TrimSpace(cfg.PublicBaseURL()) == "" {
+		return errors.New("email alerts need the Public Core URL (Settings, General or ORION_PUBLIC_URL) for confirmation links")
+	}
+	return nil
+}
+
+var errAlertEmailOff = errors.New("email is not configured: add a Resend API key in Settings, Email (or set ORION_RESEND_API_KEY and ORION_EMAIL_FROM)")
+
+func alertSMTPConfigured(cfg *config.Config) error {
+	if strings.TrimSpace(cfg.AlertSMTPHost) == "" || cfg.AlertSMTPPort <= 0 || strings.TrimSpace(cfg.AlertSMTPFrom) == "" {
+		return errors.New("SMTP email is not configured: set ORION_ALERT_SMTP_HOST, ORION_ALERT_SMTP_PORT and ORION_ALERT_SMTP_FROM, or add a Resend API key in Settings, Email")
 	}
 	if _, err := mail.ParseAddress(cfg.AlertSMTPFrom); err != nil {
 		return errors.New("ORION_ALERT_SMTP_FROM is not a valid address")
@@ -40,15 +70,16 @@ func AlertEmailConfigured(cfg *config.Config) error {
 	default:
 		return errors.New("ORION_ALERT_SMTP_TLS must be starttls, tls or none")
 	}
-	if alertEmailSecret(cfg) == "" || strings.TrimSpace(cfg.PublicBaseURL()) == "" {
-		return errors.New("email alerts need ORION_PUBLIC_URL and ORION_ALERT_EMAIL_SECRET (or ORION_JWT_SECRET) for confirmation links")
-	}
 	return nil
 }
 
-// SendAlertEmail delivers one message over SMTP using the configured TLS mode.
+// SendAlertEmail delivers one message through Resend, or over SMTP when only SMTP is configured.
 func SendAlertEmail(cfg *config.Config, message AlertEmailMessage) error {
 	if err := AlertEmailConfigured(cfg); err != nil {
+		return err
+	}
+	if cfg.Email().Provider == config.EmailProviderResend {
+		_, err := sendAlertEmailResend(cfg, message)
 		return err
 	}
 	from, _ := mail.ParseAddress(cfg.AlertSMTPFrom)
@@ -113,13 +144,25 @@ func alertEmailBytes(from *mail.Address, to *mail.Address, message AlertEmailMes
 		"Subject: " + mime.QEncoding.Encode("utf-8", sanitizeAlertMailHeader(message.Subject)),
 		"Date: " + time.Now().UTC().Format(time.RFC1123Z),
 		"MIME-Version: 1.0",
-		"Content-Type: text/plain; charset=utf-8",
 	}
 	for key, value := range message.Headers {
 		headers = append(headers, sanitizeAlertMailHeader(key)+": "+sanitizeAlertMailHeader(value))
 	}
-	body := strings.ReplaceAll(strings.ReplaceAll(message.Text, "\r\n", "\n"), "\n", "\r\n")
-	return []byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + body + "\r\n")
+	text := strings.ReplaceAll(strings.ReplaceAll(message.Text, "\r\n", "\n"), "\n", "\r\n")
+	if message.HTML == "" {
+		headers = append(headers, "Content-Type: text/plain; charset=utf-8")
+		return []byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + text + "\r\n")
+	}
+	const boundary = "orion-alt-6f1c2d"
+	headers = append(headers, `Content-Type: multipart/alternative; boundary="`+boundary+`"`)
+	var html strings.Builder
+	qp := quotedprintable.NewWriter(&html)
+	_, _ = qp.Write([]byte(message.HTML))
+	_ = qp.Close()
+	body := "--" + boundary + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" + text + "\r\n" +
+		"--" + boundary + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" + html.String() + "\r\n" +
+		"--" + boundary + "--\r\n"
+	return []byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + body)
 }
 
 func sanitizeAlertMailHeader(value string) string {

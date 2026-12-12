@@ -21,6 +21,9 @@ func (s *Server) registerSettingsRoutes(frontend *gin.RouterGroup) {
 	frontend.POST("/settings/api-tokens", s.createAPIToken)
 	frontend.DELETE("/settings/api-tokens/:id", s.revokeAPIToken)
 	frontend.GET("/settings/audit", s.listAuditLog)
+	frontend.GET("/settings/email", s.getEmailSettings)
+	frontend.PUT("/settings/email", s.updateEmailSettings)
+	frontend.POST("/settings/email/test", s.sendTestEmail)
 }
 
 // getGeneralSettings Instance-wide settings.

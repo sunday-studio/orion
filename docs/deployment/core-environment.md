@@ -53,6 +53,19 @@ The three must be set together. With `ORION_REQUIRE_FRONTEND_AUTH=true` (the Com
 | `ORION_LOGS_QUEUE_MAX` | `50000` | both | Product log lines buffered before the oldest are dropped. |
 | `ORION_LOGS_APP_RATE_PER_SECOND` | `1000` | API | Default ingest limit per app (each app can override it). |
 
+## Email (Resend)
+
+Orion sends alert mail and status page subscriber mail through [Resend](https://resend.com) and ships all the templates (HTML and plain text). The only thing you configure is a Resend API key and a sender address on a domain you verified in Resend (DNS records in the Resend dashboard). Set them here, or in **Settings, Email** in the Console, which saves the key encrypted in Core's database and applies it to the API and the Worker without a restart. If both are set, the environment wins and Settings shows those fields read-only.
+
+| Variable | Default | Used by | What it does |
+|---|---|---|---|
+| `ORION_RESEND_API_KEY` | empty | both | Resend API key (`re_...`). `ORION_RESEND_API_KEY_FILE` reads it from a file (Docker or Kubernetes secrets). Not needed when you save the key in Settings, Email. When set in the environment, give it to both the API and the Worker. |
+| `ORION_EMAIL_FROM` | empty | both | Sender, `Name <alerts@your-verified-domain.com>`. Required before Resend can send; Resend rejects unverified domains. Can also be set in Settings, Email. |
+| `ORION_EMAIL_FROM_NAME` | `Orion` | both | Sender name used when `ORION_EMAIL_FROM` has none. Status page mail uses the page title when this is unset. |
+| `ORION_EMAIL_REPLY_TO` | empty | both | Optional Reply-To address. |
+
+Selection order: a Resend key means Resend; otherwise the SMTP variables below (`ORION_ALERT_SMTP_*` for alerts, `ORION_PUBLIC_STATUS_MAIL_*` for status pages) keep working as a fallback; otherwise email is off. Use **Send test email** in Settings, Email to check the setup; it shows Resend's own error, for example an unverified domain. Email links need the Public Core URL (Settings, General or `ORION_PUBLIC_URL`). The link-signing secret is generated and stored automatically; `ORION_ALERT_EMAIL_SECRET` or `ORION_JWT_SECRET` still override it.
+
 ## Alerts
 
 | Variable | Default | Used by | What it does |
@@ -61,21 +74,21 @@ The three must be set together. With `ORION_REQUIRE_FRONTEND_AUTH=true` (the Com
 | `ORION_ALERT_COOLDOWN_SECONDS` | `300` | Worker | Minimum gap between repeats of the same alert for one incident. A rule can override it. |
 | `ORION_ALERT_RECOVERY_NOTIFICATIONS` | `true` | Worker | Also notify when an incident resolves. |
 | `ORION_ALERT_TLS_EXPIRY_DAYS` | `14` | Worker | Warn this many days before a certificate expires. |
-| `ORION_ALERT_SMTP_HOST` | empty | both | SMTP server for email alert channels. Email alerts stay off until it is set. |
+| `ORION_ALERT_SMTP_HOST` | empty | both | Fallback only: SMTP server for email alert channels, used when no Resend key is set. |
 | `ORION_ALERT_SMTP_PORT` | `587` | both | SMTP port. |
 | `ORION_ALERT_SMTP_USERNAME` | empty | both | SMTP login. |
 | `ORION_ALERT_SMTP_PASSWORD` | empty | both | SMTP password. `ORION_ALERT_SMTP_PASSWORD_FILE` reads it from a file instead (Docker or Kubernetes secrets). |
 | `ORION_ALERT_SMTP_FROM` | empty | both | Sender address. |
 | `ORION_ALERT_SMTP_TLS` | `starttls` | both | `starttls`, `tls` or `none`. |
-| `ORION_ALERT_EMAIL_SECRET` | empty | both | Signs the confirm and unsubscribe links in alert email. `ORION_ALERT_EMAIL_SECRET_FILE` reads it from a file. **Set it whenever `ORION_ALERT_SMTP_HOST` is set**, on both the API and the Worker, with the same value. The Worker has no `ORION_JWT_SECRET` in the Compose files, so without it the Worker cannot sign the links and every email delivery fails with "email alerts need ORION_PUBLIC_URL and ORION_ALERT_EMAIL_SECRET" (monitoring itself keeps running). `ORION_PUBLIC_URL` is needed too. |
+| `ORION_ALERT_EMAIL_SECRET` | empty | both | Signs the confirm and unsubscribe links in alert email. `ORION_ALERT_EMAIL_SECRET_FILE` reads it from a file. Optional now: when neither this nor `ORION_JWT_SECRET` is set, Core generates a secret once, stores it in its database and shares it between the API and the Worker. Set it explicitly (the same value on both) to keep links valid across a database restore into a new install. The Public Core URL is needed too. |
 
 ## Public status pages
 
-Public status page subscriber mail uses its own sender and is off by default. Pages, badges and feeds work without it.
+Public status page subscriber mail is off by default. Pages, badges and feeds work without it. To turn it on with Resend, set `ORION_PUBLIC_STATUS_MAIL_ENABLED=true`, `ORION_PUBLIC_STATUS_URL_ORIGIN` and `ORION_PUBLIC_STATUS_SUBSCRIBER_SECRET`, and add the Resend key and sender above; the SMTP rows below are then not needed. They remain as the fallback when no Resend key is set.
 
 | Variable | Default | Used by | What it does |
 |---|---|---|---|
-| `ORION_PUBLIC_STATUS_MAIL_ENABLED` | `false` | API | Send subscriber confirmation and incident mail. Needs the host, from address, origin and subscriber secret below. |
+| `ORION_PUBLIC_STATUS_MAIL_ENABLED` | `false` | API | Send subscriber confirmation, incident and maintenance mail. Needs the origin and subscriber secret below, plus a Resend key and sender (or, as the fallback, the SMTP host and from address). |
 | `ORION_PUBLIC_STATUS_MAIL_HOST` | empty | API | SMTP server. |
 | `ORION_PUBLIC_STATUS_MAIL_PORT` | `587` | API | SMTP port. |
 | `ORION_PUBLIC_STATUS_MAIL_USERNAME` | empty | API | SMTP login. |

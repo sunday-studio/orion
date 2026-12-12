@@ -32,6 +32,14 @@ type InstanceSettings struct {
 	UpdateSkippedVersion string `gorm:"not null;default:''"`
 	UpdatedBy            string `gorm:"not null;default:''"`
 	UpdatedAt            time.Time
+	// EmailFrom and EmailReplyTo are the sender set in Settings, Email; ORION_EMAIL_FROM and ORION_EMAIL_REPLY_TO win.
+	EmailFrom    string `gorm:"not null;default:''"`
+	EmailReplyTo string `gorm:"not null;default:''"`
+	// EmailResendKeyEnc is the Resend API key, AES-GCM encrypted with a key derived from EmailSecret. Never returned by the API.
+	EmailResendKeyEnc string `gorm:"not null;default:''"`
+	// EmailSecret is generated once. It encrypts the Resend key and signs alert email links when no
+	// ORION_ALERT_EMAIL_SECRET or ORION_JWT_SECRET is set.
+	EmailSecret string `gorm:"not null;default:''"`
 }
 
 // APIToken is a credential for scripts and integrations; only its SHA-256 is stored.

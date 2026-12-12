@@ -26,7 +26,10 @@ func alertEmailSecret(cfg *config.Config) string {
 	if cfg.AlertEmailSecret != "" {
 		return cfg.AlertEmailSecret
 	}
-	return cfg.JWTSecret
+	if cfg.JWTSecret != "" {
+		return cfg.JWTSecret
+	}
+	return cfg.EmailLinkSecret()
 }
 
 func alertEmailSignature(secret, payload string) string {

@@ -113,7 +113,10 @@ Choose **Test now** before saving. The monitor appears on the Overview within a 
 ## 4. Get an alert
 
 In **Alerts**, open **Channels**, add a **Webhook** (Slack, Discord or any URL) or an **Email** channel
-(email needs the SMTP settings in `.env`), and use **Send test** to confirm it works.
+and use **Send test** to confirm it works. Email goes through Resend: in **Settings, Email** paste a Resend API key
+and a sender address on a domain you verified in Resend, then choose **Send test email** (or set
+`ORION_RESEND_API_KEY` and `ORION_EMAIL_FROM` in `.env`). Orion ships the email templates; there is nothing else to
+configure.
 
 To see a real incident, point an HTTP monitor at an address that fails (for example
 `https://does-not-exist.invalid`), wait for it to turn red, and watch the incident open in **Incidents** and the

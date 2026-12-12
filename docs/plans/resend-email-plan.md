@@ -1,6 +1,6 @@
 # Resend as the default email system plan
 
-Status: proposal, awaiting owner decisions. Design only; no product code changed.
+Status: implemented on branch feat/resend-email-default with the recommended answers to the open questions.
 
 ## Goal
 

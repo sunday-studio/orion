@@ -2,10 +2,10 @@ package service
 
 import (
 	"errors"
-	"fmt"
 	"net/mail"
 	"orion/core/internal/config"
 	"orion/core/internal/db"
+	mailer "orion/core/internal/mail"
 	"orion/core/internal/utils"
 	"strings"
 	"time"
@@ -76,9 +76,8 @@ func (s *AlertService) SendConfirmation(recipient *db.AlertChannelRecipient, cha
 		return nil
 	}
 	token := SignAlertEmailToken(s.cfg, AlertEmailPurposeConfirm, recipient.ID, alertEmailConfirmTTL, now)
-	text := fmt.Sprintf("Someone added this address to the Orion alert channel %q.\n\nTo start receiving alerts, confirm here (valid for 72 hours):\n%s\n\nIf you did not expect this, ignore this email; no alerts will be sent.\n",
-		channel.Name, AlertEmailLink(s.cfg, "confirm", token))
-	if err := SendAlertEmail(s.cfg, AlertEmailMessage{To: recipient.Email, Subject: "Confirm Orion alert emails", Text: text}); err != nil {
+	rendered := mailer.RecipientConfirm(channel.Name, AlertEmailLink(s.cfg, "confirm", token))
+	if err := SendAlertEmail(s.cfg, AlertEmailMessage{To: recipient.Email, Subject: rendered.Subject, Text: rendered.Text, HTML: rendered.HTML}); err != nil {
 		return err
 	}
 	return s.db.Model(&db.AlertChannelRecipient{}).Where("id = ?", recipient.ID).
