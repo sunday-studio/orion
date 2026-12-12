@@ -56,6 +56,7 @@ var auditRoutes = map[string]auditRoute{
 	"POST /v1/incidents/candidates/:id/open":                       {Action: "incident_candidate_opened", Text: "Opened incident from candidate", Object: "monitor", Param: "id"},
 	"POST /v1/logs/alerts":                                         {Action: "log_alert_created", Text: "Created log alert", Object: "log_alert", Param: ""},
 	"PATCH /v1/logs/alerts/:id":                                    {Action: "log_alert_updated", Text: "Edited log alert", Object: "log_alert", Param: "id"},
+	"PUT /v1/apps/:id/silence-alert":                               {Action: "log_silence_alert_updated", Text: "Changed log silence alert", Object: "app", Param: "id"},
 	"DELETE /v1/logs/alerts/:id":                                   {Action: "log_alert_deleted", Text: "Deleted log alert", Object: "log_alert", Param: "id"},
 	"POST /v1/monitors":                                            {Action: "monitor_created", Text: "Created monitor", Object: "monitor", Param: ""},
 	"PATCH /v1/monitors/:id":                                       {Action: "monitor_updated", Text: "Edited monitor", Object: "monitor", Param: "id"},

@@ -15,6 +15,14 @@ import (
 const (
 	LogAlertModeThreshold = "threshold"
 	LogAlertModeAbsence   = "absence"
+	// LogAlertModeSilence fires when an app has sent no logs at all for window_seconds. It reads
+	// App.LastIngestAt (one row) instead of counting log lines, so it stays cheap on any volume.
+	LogAlertModeSilence = "silence"
+
+	// Silence thresholds: 5 minutes to 7 days.
+	LogSilenceMinSeconds     = 300
+	LogSilenceMaxSeconds     = 7 * 24 * 3600
+	LogSilenceDefaultSeconds = 3600
 
 	logAlertHeartbeat = 10 * time.Minute // re-report an unchanged state so the monitor never looks silent
 	logAlertMonitorID = "monitor-log-alert-"
@@ -73,6 +81,9 @@ func (s *LogAlertService) Evaluate(rule *db.LogAlertRule, now time.Time) (bool, 
 		return false, nil
 	}
 	window := time.Duration(rule.WindowSeconds) * time.Second
+	if rule.Mode == LogAlertModeSilence {
+		return s.evaluateSilence(rule, window, now)
+	}
 	count, err := s.logs.Count(logstore.Query{AppIDs: []string{rule.AppID}, Severity: rule.Severity, Event: rule.Event, Text: rule.Text, From: now.Add(-window), To: now})
 	if err != nil {
 		return false, err
@@ -86,6 +97,32 @@ func (s *LogAlertService) Evaluate(rule *db.LogAlertRule, now time.Time) (bool, 
 		firing = count > int64(rule.Threshold)
 	}
 
+	return s.settle(rule, firing, count, now)
+}
+
+// evaluateSilence fires when the app's last log arrived more than the threshold ago. An app
+// that never sent a log counts from the rule's creation, so it fires one threshold after
+// enabling and never before. It recovers on the first evaluation after a log arrives.
+func (s *LogAlertService) evaluateSilence(rule *db.LogAlertRule, window time.Duration, now time.Time) (bool, error) {
+	var app db.App
+	if err := s.db.Select("id", "last_ingest_at").Where("id = ?", rule.AppID).First(&app).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	reference := rule.CreatedAt
+	if app.LastIngestAt != nil && app.LastIngestAt.After(reference) {
+		reference = *app.LastIngestAt
+	}
+	silentFor := now.Sub(reference)
+	// Report how long the app has been quiet (whole seconds) in the last_count column.
+	return s.settle(rule, silentFor > window, int64(max(silentFor, 0)/time.Second), now)
+}
+
+// settle records an evaluation: it reports the monitor when the state flipped or a heartbeat
+// is due, persists the rule and returns true when the state changed.
+func (s *LogAlertService) settle(rule *db.LogAlertRule, firing bool, count int64, now time.Time) (bool, error) {
 	wasFiring := rule.State == "firing"
 	dueHeartbeat := rule.LastReportedAt == nil || now.Sub(*rule.LastReportedAt) >= logAlertHeartbeat
 	if firing != wasFiring || dueHeartbeat {
@@ -126,6 +163,9 @@ func (s *LogAlertService) report(rule *db.LogAlertRule, firing bool, count int64
 }
 
 func logAlertSummary(rule *db.LogAlertRule, count int64) string {
+	if rule.Mode == LogAlertModeSilence {
+		return fmt.Sprintf("No logs from this app for %s (alert after %s)", (time.Duration(count) * time.Second).Round(time.Second), (time.Duration(rule.WindowSeconds) * time.Second).Round(time.Second))
+	}
 	if rule.Mode == LogAlertModeAbsence {
 		return fmt.Sprintf("%d matching log entries in the last %ds (expected at least one)", count, rule.WindowSeconds)
 	}

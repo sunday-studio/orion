@@ -261,13 +261,34 @@ type TestLogResponse struct {
 	EntryID  string `json:"entry_id,omitempty"`
 }
 
+// LogSilenceAlert is an app's opt-in "no logs received" alert.
+type LogSilenceAlert struct {
+	AppID string `json:"app_id"`
+	// RuleID is empty until the alert has been enabled once.
+	RuleID           string `json:"rule_id"`
+	Enabled          bool   `json:"enabled"`
+	ThresholdSeconds int    `json:"threshold_seconds" example:"3600"`
+	// State is "off" when disabled, otherwise "ok" or "firing".
+	State        string     `json:"state" enums:"off,ok,firing"`
+	LastIngestAt *time.Time `json:"last_ingest_at"`
+	// SilentForSeconds is how long the app has been quiet; null while the alert is off.
+	SilentForSeconds *int `json:"silent_for_seconds"`
+	// IncidentID is the open incident while firing.
+	IncidentID string `json:"incident_id,omitempty"`
+}
+
+type LogSilenceAlertRequest struct {
+	Enabled          *bool `json:"enabled" binding:"required"`
+	ThresholdSeconds *int  `json:"threshold_seconds,omitempty" example:"3600"`
+}
+
 // LogAlertRule raises an incident when an app's logs match a condition.
 type LogAlertRule struct {
 	ID    string `json:"id"`
 	Name  string `json:"name" example:"Checkout errors spike"`
 	AppID string `json:"app_id"`
-	// Mode is "threshold" (fires when more than `threshold` entries match inside the window) or "absence" (fires when none match, for example a job that must log every hour).
-	Mode string `json:"mode" enums:"threshold,absence"`
+	// Mode is "threshold" (fires when more than `threshold` entries match inside the window) or "absence" (fires when none match, for example a job that must log every hour) or "silence" (fires when the app sends no logs at all for `window_seconds`; managed per app through the silence-alert route).
+	Mode string `json:"mode" enums:"threshold,absence,silence"`
 	// Severity, Event and Q filter which entries count (same syntax as the log search: severity=">=error", an exact event name, a text substring).
 	Severity      string `json:"severity,omitempty" example:">=error"`
 	Event         string `json:"event,omitempty"`
@@ -285,7 +306,7 @@ type LogAlertRule struct {
 type LogAlertRuleRequest struct {
 	Name          string `json:"name" binding:"required"`
 	AppID         string `json:"app_id" binding:"required"`
-	Mode          string `json:"mode,omitempty" enums:"threshold,absence"`
+	Mode          string `json:"mode,omitempty" enums:"threshold,absence,silence"`
 	Severity      string `json:"severity,omitempty"`
 	Event         string `json:"event,omitempty"`
 	Q             string `json:"q,omitempty"`
@@ -296,7 +317,7 @@ type LogAlertRuleRequest struct {
 
 type LogAlertRuleUpdateRequest struct {
 	Name          string  `json:"name,omitempty"`
-	Mode          string  `json:"mode,omitempty" enums:"threshold,absence"`
+	Mode          string  `json:"mode,omitempty" enums:"threshold,absence,silence"`
 	Severity      *string `json:"severity,omitempty"`
 	Event         *string `json:"event,omitempty"`
 	Q             *string `json:"q,omitempty"`

@@ -25,9 +25,13 @@ func validateLogAlertRule(r db.LogAlertRule) error {
 	switch {
 	case strings.TrimSpace(r.Name) == "" || len(r.Name) > 80:
 		return errors.New("name is required (at most 80 characters)")
-	case r.Mode != service.LogAlertModeThreshold && r.Mode != service.LogAlertModeAbsence:
-		return errors.New("mode must be threshold or absence")
-	case r.WindowSeconds < 60 || r.WindowSeconds > 86400:
+	case r.Mode != service.LogAlertModeThreshold && r.Mode != service.LogAlertModeAbsence && r.Mode != service.LogAlertModeSilence:
+		return errors.New("mode must be threshold, absence or silence")
+	case r.Mode == service.LogAlertModeSilence && (r.WindowSeconds < service.LogSilenceMinSeconds || r.WindowSeconds > service.LogSilenceMaxSeconds):
+		return errors.New("window_seconds must be between 300 and 604800 for silence rules")
+	case r.Mode == service.LogAlertModeSilence && (r.Severity != "" || r.Event != "" || r.Text != ""):
+		return errors.New("silence rules watch every log; severity, event and q are not allowed")
+	case r.Mode != service.LogAlertModeSilence && (r.WindowSeconds < 60 || r.WindowSeconds > 86400):
 		return errors.New("window_seconds must be between 60 and 86400")
 	case r.Threshold < 0 || r.Threshold > 1_000_000:
 		return errors.New("threshold must be between 0 and 1000000")
@@ -94,6 +98,15 @@ func (s *Server) createLogAlertRuleImpl(c *gin.Context) {
 	if err := validateLogAlertRule(rule); err != nil {
 		utils.BadRequest(c, err.Error())
 		return
+	}
+	if rule.Mode == service.LogAlertModeSilence {
+		if existing, err := s.loadSilenceRule(rule.AppID); err != nil {
+			utils.InternalError(c, "Failed to create the rule", err)
+			return
+		} else if existing != nil {
+			utils.BadRequest(c, "this app already has a silence rule; change it with PUT /v1/apps/{id}/silence-alert")
+			return
+		}
 	}
 	if err := s.db.Create(&rule).Error; err != nil {
 		utils.InternalError(c, "Failed to create the rule", err)

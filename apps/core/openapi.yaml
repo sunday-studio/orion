@@ -1863,10 +1863,13 @@ definitions:
       mode:
         description: Mode is "threshold" (fires when more than `threshold` entries
           match inside the window) or "absence" (fires when none match, for example
-          a job that must log every hour).
+          a job that must log every hour) or "silence" (fires when the app sends no
+          logs at all for `window_seconds`; managed per app through the silence-alert
+          route).
         enum:
         - threshold
         - absence
+        - silence
         type: string
       name:
         example: Checkout errors spike
@@ -1904,6 +1907,7 @@ definitions:
         enum:
         - threshold
         - absence
+        - silence
         type: string
       name:
         type: string
@@ -1929,6 +1933,7 @@ definitions:
         enum:
         - threshold
         - absence
+        - silence
         type: string
       name:
         type: string
@@ -2270,6 +2275,45 @@ definitions:
     - LogSeverityWarn
     - LogSeverityError
     - LogSeverityFatal
+  internal_api.LogSilenceAlert:
+    properties:
+      app_id:
+        type: string
+      enabled:
+        type: boolean
+      incident_id:
+        description: IncidentID is the open incident while firing.
+        type: string
+      last_ingest_at:
+        type: string
+      rule_id:
+        description: RuleID is empty until the alert has been enabled once.
+        type: string
+      silent_for_seconds:
+        description: SilentForSeconds is how long the app has been quiet; null while
+          the alert is off.
+        type: integer
+      state:
+        description: State is "off" when disabled, otherwise "ok" or "firing".
+        enum:
+        - "off"
+        - ok
+        - firing
+        type: string
+      threshold_seconds:
+        example: 3600
+        type: integer
+    type: object
+  internal_api.LogSilenceAlertRequest:
+    properties:
+      enabled:
+        type: boolean
+      threshold_seconds:
+        example: 3600
+        type: integer
+    required:
+    - enabled
+    type: object
   internal_api.LoginRequest:
     properties:
       password:
@@ -8884,6 +8928,94 @@ paths:
       summary: Test redaction rules
       tags:
       - apps
+  /v1/apps/{id}/silence-alert:
+    get:
+      description: The opt-in alert that fires when the app sends no logs for the
+        threshold. Returns `state` off when no rule is enabled, with the default threshold,
+        so the UI can render one card. `silent_for_seconds` counts from the last log,
+        or from when the alert was enabled if the app never sent one.
+      operationId: getLogSilenceAlert
+      parameters:
+      - description: App ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_api.LogSilenceAlert'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Get an app's silence alert
+      tags:
+      - logs
+    put:
+      consumes:
+      - application/json
+      description: Creates, updates, enables or disables the app's single silence
+        rule (a log alert rule in `silence` mode). `threshold_seconds` is 300 to 604800
+        and defaults to 3600. Enabling gives one full threshold of grace; an app that
+        never sent a log fires one threshold after enabling. Disabling resolves the
+        open incident.
+      operationId: setLogSilenceAlert
+      parameters:
+      - description: App ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Silence alert settings
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.LogSilenceAlertRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_api.LogSilenceAlert'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/orion_core_internal_utils.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Set an app's silence alert
+      tags:
+      - logs
   /v1/apps/{id}/test-log:
     post:
       consumes:
