@@ -72,6 +72,12 @@ func Migrate(db *gorm.DB) error {
 	return MigrateWithFiles(db, "migrations", log)
 }
 
+// MigrateWithBackupsKeep runs the embedded migrations and keeps the newest
+// keep pre-migration backups of orion.db (0 disables backups).
+func MigrateWithBackupsKeep(db *gorm.DB, keep int) error {
+	return migrateWithFiles(db, "migrations", utils.NewLogger(), keep)
+}
+
 // MigrateWithFiles runs embedded SQL migration files and records applied versions.
 //
 // Safety properties:
@@ -82,6 +88,10 @@ func Migrate(db *gorm.DB) error {
 //   - Backup: before applying anything to a database that already has migrations,
 //     a consistent copy is written next to it (see backupBeforeMigration).
 func MigrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger) error {
+	return migrateWithFiles(db, migrationsPath, logger, DefaultMigrationBackupsKeep)
+}
+
+func migrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger, backupsKeep int) error {
 	logger.Info("Running database migrations")
 
 	sqlDB, err := db.DB()
@@ -107,31 +117,30 @@ func MigrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger) 
 	migrations = append(migrations, goMigrations()...)
 	slices.SortFunc(migrations, func(a, b migration) int { return cmp.Compare(a.version, b.version) })
 
-	var applied map[int]string
-	if err := retryBusy(func() (readErr error) { applied, readErr = appliedMigrationChecksums(sqlDB); return readErr }); err != nil {
+	pending, appliedCount, err := pendingMigrations(sqlDB, migrations)
+	if err != nil {
 		return err
 	}
-	var pending []migration
-	for _, m := range migrations {
-		stored, done := applied[m.version]
-		if !done {
-			pending = append(pending, m)
-			continue
-		}
-		switch {
-		case stored == "":
-			// Applied before checksums existed: trust it once and record the current hash.
-			if _, err := sqlDB.Exec(`UPDATE schema_migrations SET checksum = ? WHERE version = ? AND checksum = ''`, m.checksum(), m.version); err != nil {
-				return fmt.Errorf("record checksum for migration %s: %w", m.name, err)
-			}
-		case stored != m.checksum():
-			return fmt.Errorf("migration %s was modified after it was applied (checksum mismatch); restore the original file and add a new migration instead", m.name)
-		}
-	}
 
-	if len(pending) > 0 && len(applied) > 0 {
-		if err := backupBeforeMigration(sqlDB, pending[0].version, logger); err != nil {
-			return err
+	// Serialize backup + migrate + prune across processes (API and Worker) so one
+	// cannot prune the restore point the other just wrote. Pending migrations are
+	// re-read after the lock is held: the other process may have finished them.
+	var backupDir string
+	if len(pending) > 0 && appliedCount > 0 {
+		release, lockDir, lockErr := lockMigrationBackups(sqlDB, backupsKeep, logger)
+		if lockErr != nil {
+			return lockErr
+		}
+		defer release()
+		if lockDir != "" {
+			if pending, appliedCount, err = pendingMigrations(sqlDB, migrations); err != nil {
+				return err
+			}
+		}
+		if len(pending) > 0 && appliedCount > 0 {
+			if backupDir, err = backupBeforeMigration(sqlDB, pending[0].version, backupsKeep, logger); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -146,8 +155,38 @@ func MigrateWithFiles(db *gorm.DB, migrationsPath string, logger *utils.Logger) 
 		}
 	}
 
+	if backupDir != "" {
+		pruneMigrationBackups(backupDir, backupsKeep, logger) // only now: the new backup exists and the migration succeeded
+	}
 	logger.Info("Database migrations completed successfully")
 	return nil
+}
+
+// pendingMigrations returns the migrations not yet applied and how many are applied,
+// verifying checksums of the applied ones.
+func pendingMigrations(sqlDB *sql.DB, migrations []migration) ([]migration, int, error) {
+	var applied map[int]string
+	if err := retryBusy(func() (readErr error) { applied, readErr = appliedMigrationChecksums(sqlDB); return readErr }); err != nil {
+		return nil, 0, err
+	}
+	var pending []migration
+	for _, m := range migrations {
+		stored, done := applied[m.version]
+		if !done {
+			pending = append(pending, m)
+			continue
+		}
+		switch {
+		case stored == "":
+			// Applied before checksums existed: trust it once and record the current hash.
+			if _, err := sqlDB.Exec(`UPDATE schema_migrations SET checksum = ? WHERE version = ? AND checksum = ''`, m.checksum(), m.version); err != nil {
+				return nil, 0, fmt.Errorf("record checksum for migration %s: %w", m.name, err)
+			}
+		case stored != m.checksum():
+			return nil, 0, fmt.Errorf("migration %s was modified after it was applied (checksum mismatch); restore the original file and add a new migration instead", m.name)
+		}
+	}
+	return pending, len(applied), nil
 }
 
 type migration struct {

@@ -50,6 +50,7 @@ The three must be set together. With `ORION_REQUIRE_FRONTEND_AUTH=true` (the Com
 | `ORION_DATA_LIFECYCLE_SCHEDULER_SECONDS` | `3600` | API | How often retention and archiving jobs run. |
 | `ORION_INTERNAL_LOG_RETENTION_DAYS` | `7` | API | How long Core keeps its own log lines. |
 | `ORION_INTERNAL_LOG_MAX_STORAGE_MB` | `200` | API | Size cap for Core's own log lines. |
+| `ORION_MIGRATION_BACKUPS_KEEP` | `1` | both | Pre-migration copies of `orion.db` kept in `$ORION_DATA_DIR/backups` (each is as large as the database). `0` turns them off, `3` keeps three. Skipped with a warning when free disk space is smaller than the database. |
 | `ORION_LOGS_QUEUE_MAX` | `50000` | both | Product log lines buffered before the oldest are dropped. |
 | `ORION_LOGS_APP_RATE_PER_SECOND` | `1000` | API | Default ingest limit per app (each app can override it). |
 

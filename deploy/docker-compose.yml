@@ -21,6 +21,12 @@ x-core: &core
     - SETUID
     - SETGID
   stop_grace_period: 30s
+  # Cap the container log (30 MB per container). Docker keeps it unbounded by default.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 services:
   orion-core:
