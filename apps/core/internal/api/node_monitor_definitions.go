@@ -17,6 +17,10 @@ type NodeMonitorDefinitionRequest struct {
 	Params          map[string]any `json:"params,omitempty"`
 	IntervalSeconds int            `json:"interval_seconds,omitempty"`
 	FailAfter       int            `json:"fail_after,omitempty"`
+	// AutoIncident opens an incident after fail_after failures; AutoAlert sends an alert for it. Both default
+	// to the server's defaults (on). An alert needs an incident.
+	AutoIncident *bool `json:"auto_incident,omitempty"`
+	AutoAlert    *bool `json:"auto_alert,omitempty"`
 }
 
 type NodeMonitorDefinitionResponse struct {
@@ -26,6 +30,8 @@ type NodeMonitorDefinitionResponse struct {
 	Params          map[string]any `json:"params"`
 	IntervalSeconds int            `json:"interval_seconds"`
 	FailAfter       int            `json:"fail_after"`
+	AutoIncident    bool           `json:"auto_incident"`
+	AutoAlert       bool           `json:"auto_alert"`
 	CreatedAt       time.Time      `json:"created_at"`
 	// State is waiting until the node has fetched the definition and reported under this name, then reporting.
 	State string `json:"state" enums:"waiting,failed,reporting"`
@@ -38,7 +44,7 @@ type NodeMonitorDefinitionResponse struct {
 }
 
 func definitionResponse(v service.NodeMonitorDefinitionView) NodeMonitorDefinitionResponse {
-	return NodeMonitorDefinitionResponse{ID: v.ID, Name: v.Name, CheckType: v.CheckType, Params: v.ParamsParsed, IntervalSeconds: v.IntervalSeconds, FailAfter: v.FailAfter,
+	return NodeMonitorDefinitionResponse{ID: v.ID, Name: v.Name, CheckType: v.CheckType, Params: v.ParamsParsed, IntervalSeconds: v.IntervalSeconds, FailAfter: v.FailAfter, AutoIncident: v.AutoIncident, AutoAlert: v.AutoAlert,
 		CreatedAt: v.CreatedAt, State: v.State, FailureReason: v.FailureReason, DeliveredAt: v.DeliveredAt, MonitorID: v.MonitorID, FirstReport: v.FirstReport}
 }
 
@@ -62,7 +68,7 @@ func (s *Server) createNodeMonitorDefinition(c *gin.Context) {
 		utils.BadRequest(c, "name and check_type are required")
 		return
 	}
-	def, err := s.nodeService.CreateMonitorDefinition(nodeIDParam(c), service.NodeMonitorDefinitionInput{Name: req.Name, CheckType: req.CheckType, Params: req.Params, IntervalSeconds: req.IntervalSeconds, FailAfter: req.FailAfter}, frontendActorID(c))
+	def, err := s.nodeService.CreateMonitorDefinition(nodeIDParam(c), service.NodeMonitorDefinitionInput{Name: req.Name, CheckType: req.CheckType, Params: req.Params, IntervalSeconds: req.IntervalSeconds, FailAfter: req.FailAfter, AutoIncident: req.AutoIncident, AutoAlert: req.AutoAlert}, frontendActorID(c))
 	switch {
 	case err == nil:
 		views, _ := s.nodeService.ListMonitorDefinitions(def.NodeID)

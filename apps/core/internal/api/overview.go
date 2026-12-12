@@ -58,14 +58,16 @@ type OverviewServiceResponse struct {
 type OverviewResponse struct {
 	GeneratedAt time.Time `json:"generated_at"`
 	// State: empty (nothing monitored yet) | ok | issues.
-	State                string                     `json:"state" enums:"empty,ok,issues"`
-	OngoingIncidentCount int                        `json:"ongoing_incident_count"`
-	HealthIssueCount     int                        `json:"health_issue_count"`
-	FirstRun             OverviewFirstRunResponse   `json:"first_run"`
-	NeedsYou             *OverviewIncidentResponse  `json:"needs_you"`
-	OngoingIncidents     []OverviewIncidentResponse `json:"ongoing_incidents"`
-	RecentIncidents      []OverviewIncidentResponse `json:"recent_incidents"`
-	Stats                OverviewStatsResponse      `json:"stats"`
+	State                string                   `json:"state" enums:"empty,ok,issues"`
+	OngoingIncidentCount int                      `json:"ongoing_incident_count"`
+	HealthIssueCount     int                      `json:"health_issue_count"`
+	FirstRun             OverviewFirstRunResponse `json:"first_run"`
+	// NoAlertChannel is true when monitors send alerts but no alert channel is enabled, so alerts are being suppressed.
+	NoAlertChannel   bool                       `json:"no_alert_channel"`
+	NeedsYou         *OverviewIncidentResponse  `json:"needs_you"`
+	OngoingIncidents []OverviewIncidentResponse `json:"ongoing_incidents"`
+	RecentIncidents  []OverviewIncidentResponse `json:"recent_incidents"`
+	Stats            OverviewStatsResponse      `json:"stats"`
 	// Services is the 90-day strip per server, worst first, at most 8.
 	Services []OverviewServiceResponse `json:"services"`
 }
@@ -92,7 +94,7 @@ func (s *Server) getOverview(c *gin.Context) {
 		return
 	}
 	out := OverviewResponse{GeneratedAt: o.GeneratedAt, State: o.State, OngoingIncidentCount: o.OngoingIncidentCount, HealthIssueCount: o.HealthIssueCount,
-		FirstRun: OverviewFirstRunResponse(o.FirstRun), OngoingIncidents: []OverviewIncidentResponse{}, RecentIncidents: []OverviewIncidentResponse{}, Services: []OverviewServiceResponse{},
+		FirstRun: OverviewFirstRunResponse(o.FirstRun), NoAlertChannel: o.NoAlertChannel, OngoingIncidents: []OverviewIncidentResponse{}, RecentIncidents: []OverviewIncidentResponse{}, Services: []OverviewServiceResponse{},
 		Stats: OverviewStatsResponse{MonitorsUp: o.Stats.MonitorsUp, MonitorsTotal: o.Stats.MonitorsTotal, ServersReporting: o.Stats.ServersReporting, ServersTotal: o.Stats.ServersTotal, Uptime30dPercent: o.Stats.Uptime30dPercent}}
 	if o.NeedsYou != nil {
 		n := overviewIncident(*o.NeedsYou)

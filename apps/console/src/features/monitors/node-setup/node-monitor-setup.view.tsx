@@ -11,6 +11,8 @@ import {
   RaisedCard,
   Select,
 } from "@/design-system";
+import { DEFAULT_ALERTING } from "@/features/monitors/components/alerting-model";
+import { AlertingSwitches } from "@/features/monitors/components/alerting-switches";
 import {
   type ApiNodeMonitorDefinitionRequestCheckType,
   useCreateNodeMonitorDefinition,
@@ -46,6 +48,7 @@ export const NodeMonitorSetupPage = () => {
   const [value, setValue] = useState("");
   const [every, setEvery] = useState("30");
   const [fail, setFail] = useState("3");
+  const [alerting, setAlerting] = useState(DEFAULT_ALERTING);
   const [error, setError] = useState<string>();
   const [created, setCreated] = useState<string>();
   const create = useCreateNodeMonitorDefinition();
@@ -93,6 +96,8 @@ export const NodeMonitorSetupPage = () => {
           params,
           interval_seconds: Number(every),
           fail_after: Number(fail),
+          auto_incident: alerting.autoIncident,
+          auto_alert: alerting.autoAlert,
         },
       },
       {
@@ -177,6 +182,9 @@ export const NodeMonitorSetupPage = () => {
               </div>
             </div>
           </div>
+        </FieldPanel>
+        <FieldPanel title="Alerting" aside="When it fails">
+          <AlertingSwitches value={alerting} onChange={setAlerting} />
         </FieldPanel>
         <FieldPanel compact title="First report" aside="After you create it">
           <RaisedCard>

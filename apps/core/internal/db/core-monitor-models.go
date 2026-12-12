@@ -3,19 +3,22 @@ package db
 import "time"
 
 type CoreMonitorConfig struct {
-	MonitorID                 string     `json:"monitor_id" gorm:"primaryKey"`
-	Kind                      string     `json:"kind" gorm:"not null;index:idx_core_monitor_configs_kind"`
-	ConfigJSON                string     `json:"config_json" gorm:"type:text;not null;default:'{}'"`
-	SecretRefJSON             string     `json:"secret_ref_json" gorm:"type:text;not null;default:'{}'"`
-	HeartbeatTokenHash        string     `json:"heartbeat_token_hash" gorm:"not null;default:'';index:idx_core_monitor_configs_heartbeat_token_hash"`
-	IntervalSeconds           int        `json:"interval_seconds" gorm:"not null;default:60"`
-	TimeoutSeconds            int        `json:"timeout_seconds" gorm:"not null;default:10"`
-	ConfirmationPeriodSeconds int        `json:"confirmation_period_seconds" gorm:"not null;default:0"`
-	ConfirmationCheckCount    int        `json:"confirmation_check_count" gorm:"not null;default:0"`
-	RecoveryPeriodSeconds     int        `json:"recovery_period_seconds" gorm:"not null;default:0"`
-	Paused                    bool       `json:"paused" gorm:"not null;default:false;index:idx_core_monitor_configs_due"`
-	PausedAt                  *time.Time `json:"paused_at"`
-	PausedBy                  string     `json:"paused_by" gorm:"not null;default:''"`
+	MonitorID                 string `json:"monitor_id" gorm:"primaryKey"`
+	Kind                      string `json:"kind" gorm:"not null;index:idx_core_monitor_configs_kind"`
+	ConfigJSON                string `json:"config_json" gorm:"type:text;not null;default:'{}'"`
+	SecretRefJSON             string `json:"secret_ref_json" gorm:"type:text;not null;default:'{}'"`
+	HeartbeatTokenHash        string `json:"heartbeat_token_hash" gorm:"not null;default:'';index:idx_core_monitor_configs_heartbeat_token_hash"`
+	IntervalSeconds           int    `json:"interval_seconds" gorm:"not null;default:60"`
+	TimeoutSeconds            int    `json:"timeout_seconds" gorm:"not null;default:10"`
+	ConfirmationPeriodSeconds int    `json:"confirmation_period_seconds" gorm:"not null;default:0"`
+	ConfirmationCheckCount    int    `json:"confirmation_check_count" gorm:"not null;default:0"`
+	RecoveryPeriodSeconds     int    `json:"recovery_period_seconds" gorm:"not null;default:0"`
+	// AutoIncident opens an incident when the monitor fails; AutoAlert sends an alert for it (needs AutoIncident).
+	AutoIncident bool       `json:"auto_incident" gorm:"not null;default:true"`
+	AutoAlert    bool       `json:"auto_alert" gorm:"not null;default:true"`
+	Paused       bool       `json:"paused" gorm:"not null;default:false;index:idx_core_monitor_configs_due"`
+	PausedAt     *time.Time `json:"paused_at"`
+	PausedBy     string     `json:"paused_by" gorm:"not null;default:''"`
 	// HeartbeatTokenPrefix is the first characters of a heartbeat token, so the setup screen can show a masked URL.
 	HeartbeatTokenPrefix string     `json:"-" gorm:"not null;default:''"`
 	NextRunAt            time.Time  `json:"next_run_at" gorm:"not null;index:idx_core_monitor_configs_due"`

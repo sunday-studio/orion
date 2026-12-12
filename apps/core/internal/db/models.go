@@ -135,6 +135,11 @@ type Node struct {
 	LastSeen                 time.Time                       `json:"last_seen"`
 	Location                 datatypes.JSONType[GeoLocation] `json:"location" gorm:"type:json"`
 	Meta                     string                          `json:"meta" gorm:"type:text"`
+	// DefaultAutoIncident and DefaultAutoAlert are copied onto monitors created on this server later.
+	DefaultAutoIncident bool `json:"default_auto_incident" gorm:"not null;default:true"`
+	DefaultAutoAlert    bool `json:"default_auto_alert" gorm:"not null;default:true"`
+	// DefaultDiskMonitorDismissed is set when the default "Disk /" monitor was deleted, so it stays gone.
+	DefaultDiskMonitorDismissed bool `json:"-" gorm:"not null;default:false"`
 }
 
 type NodeReport struct {
@@ -275,8 +280,11 @@ type Incident struct {
 	LastEventAt         time.Time  `json:"last_event_at" gorm:"not null"`
 	LatestEvent         string     `json:"latest_event" gorm:"type:text"`
 	NotificationStatus  string     `json:"notification_status" gorm:"not null;default:pending"` // pending | sent | failed | suppressed | cooldown
-	CreatedAt           time.Time  `json:"created_at"`
-	UpdatedAt           time.Time  `json:"updated_at"`
+	// Alerting is decided when the incident opens: false means its monitor had alerts turned off, so neither
+	// the opening nor the recovery message is sent.
+	Alerting  bool      `json:"alerting" gorm:"not null;default:true"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type IncidentEvent struct {

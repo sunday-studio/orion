@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Button, FieldPanel, PageHeader, RaisedCard, StatusBadge } from "@/design-system";
+import { NoAlertChannelBanner } from "@/features/monitors/components/no-alert-channel-banner";
 import type { ApiEnrollmentResponse } from "@/orion-sdk";
 import { clockWithSeconds } from "./enrollment";
 
@@ -49,17 +50,8 @@ export const AddServerConnected = ({ enrollment }: { enrollment: ApiEnrollmentRe
         <FieldPanel compact title="Next" aside="Optional">
           <RaisedCard>
             <Row
-              title="Add default monitors"
-              detail="Disk, memory, CPU and the Node itself"
-              action={
-                <Button
-                  size="sm"
-                  disabled
-                  title="Default monitors need a Core endpoint that does not exist yet"
-                >
-                  Add
-                </Button>
-              }
+              title="Disk space is monitored"
+              detail="A Disk / monitor was added: you are alerted when the disk is 90 percent full"
             />
             <Row
               title="Create a custom monitor"
@@ -74,6 +66,7 @@ export const AddServerConnected = ({ enrollment }: { enrollment: ApiEnrollmentRe
             />
           </RaisedCard>
         </FieldPanel>
+        <NoAlertChannelBanner />
         <div className="flex justify-center">
           <Link to={enrollment.node_id ? `/servers/${enrollment.node_id}` : "/servers"}>
             <Button variant="secondary">Go to server</Button>

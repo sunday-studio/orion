@@ -129,7 +129,22 @@ func NewAlertService(database *gorm.DB, logger *utils.Logger, cfg *config.Config
 	}
 }
 
+// alertsOffReason is written to the delivery log when a monitor has automatic alerts turned off.
+const alertsOffReason = "alerts turned off for this monitor"
+
 func (s *AlertService) QueueIncidentNotifications(incidentID string, eventType string) error {
+	var incident db.Incident
+	if res := s.db.Select("id", "alerting").Where("id = ?", incidentID).Limit(1).Find(&incident); res.Error == nil && res.RowsAffected > 0 && !incident.Alerting {
+		_, err := s.createDelivery(db.AlertDelivery{
+			IncidentID: incidentID,
+			EventType:  eventType,
+			Channel:    "none",
+			Type:       "none",
+			Status:     "suppressed",
+			Error:      alertsOffReason,
+		})
+		return err
+	}
 	event, err := s.LoadAlertRouteContext(incidentID, eventType)
 	if err != nil {
 		return err

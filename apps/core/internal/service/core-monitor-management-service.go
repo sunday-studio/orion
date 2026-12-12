@@ -22,40 +22,6 @@ var (
 	ErrCoreManagedMonitorValidation      = monitorvalidation.ErrValidation
 )
 
-type CoreManagedMonitorCreateRequest struct {
-	Name                      string                 `json:"name" binding:"required"`
-	Description               *string                `json:"description"`
-	Type                      string                 `json:"type,omitempty"`
-	Kind                      string                 `json:"kind" binding:"required"`
-	Config                    map[string]interface{} `json:"config" binding:"required"`
-	SecretRefs                map[string]interface{} `json:"secret_refs,omitempty"`
-	IntervalSeconds           int                    `json:"interval_seconds,omitempty"`
-	TimeoutSeconds            int                    `json:"timeout_seconds,omitempty"`
-	ConfirmationPeriodSeconds int                    `json:"confirmation_period_seconds,omitempty"`
-	ConfirmationCheckCount    int                    `json:"confirmation_check_count,omitempty"`
-	RecoveryPeriodSeconds     int                    `json:"recovery_period_seconds,omitempty"`
-	Paused                    bool                   `json:"paused,omitempty"`
-	// RunbookURL (http or https) is shown on incidents for this monitor.
-	RunbookURL string `json:"runbook_url,omitempty"`
-}
-
-type CoreManagedMonitorUpdateRequest struct {
-	Name                      *string                `json:"name,omitempty"`
-	Description               *string                `json:"description,omitempty"`
-	Type                      *string                `json:"type,omitempty"`
-	Kind                      *string                `json:"kind,omitempty"`
-	Config                    map[string]interface{} `json:"config,omitempty"`
-	SecretRefs                map[string]interface{} `json:"secret_refs,omitempty"`
-	IntervalSeconds           *int                   `json:"interval_seconds,omitempty"`
-	TimeoutSeconds            *int                   `json:"timeout_seconds,omitempty"`
-	ConfirmationPeriodSeconds *int                   `json:"confirmation_period_seconds,omitempty"`
-	ConfirmationCheckCount    *int                   `json:"confirmation_check_count,omitempty"`
-	RecoveryPeriodSeconds     *int                   `json:"recovery_period_seconds,omitempty"`
-	Paused                    *bool                  `json:"paused,omitempty"`
-	// RunbookURL sets the runbook link; an empty string clears it.
-	RunbookURL *string `json:"runbook_url,omitempty"`
-}
-
 type CoreManagedMonitorRecord struct {
 	Monitor        db.Monitor
 	Config         db.CoreMonitorConfig
@@ -108,6 +74,10 @@ func (s *CoreMonitorManagementService) CreateCoreMonitor(req CoreManagedMonitorC
 	runbook, err := validateRunbookURL(req.RunbookURL)
 	if err != nil {
 		return nil, err
+	}
+	autoIncident, autoAlert, err := resolveAutoFlags(req.AutoIncident, req.AutoAlert, true, true)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrCoreManagedMonitorValidation, err.Error())
 	}
 	interval := boundedPositive(req.IntervalSeconds, defaultCoreManagedMonitorIntervalSeconds)
 	timeout := boundedPositive(req.TimeoutSeconds, defaultCoreManagedMonitorTimeoutSeconds)
@@ -173,6 +143,10 @@ func (s *CoreMonitorManagementService) CreateCoreMonitor(req CoreManagedMonitorC
 		if err := tx.Create(&config).Error; err != nil {
 			return err
 		}
+		if err := storeAutoFlags(tx, &db.CoreMonitorConfig{}, "monitor_id = ?", monitor.ID, autoIncident, autoAlert); err != nil {
+			return err
+		}
+		config.AutoIncident, config.AutoAlert = autoIncident, autoAlert
 
 		record = CoreManagedMonitorRecord{Monitor: monitor, Config: config, HeartbeatToken: heartbeatToken}
 		return nil
@@ -308,6 +282,14 @@ func (s *CoreMonitorManagementService) UpdateCoreMonitor(monitorID string, req C
 		}
 		if req.RecoveryPeriodSeconds != nil {
 			configUpdates["recovery_period_seconds"] = nonNegative(*req.RecoveryPeriodSeconds)
+		}
+		if req.AutoIncident != nil || req.AutoAlert != nil {
+			autoIncident, autoAlert, err := resolveAutoFlags(req.AutoIncident, req.AutoAlert, config.AutoIncident, config.AutoAlert)
+			if err != nil {
+				return fmt.Errorf("%w: %s", ErrCoreManagedMonitorValidation, err.Error())
+			}
+			configUpdates["auto_incident"] = autoIncident
+			configUpdates["auto_alert"] = autoAlert
 		}
 		if req.Paused != nil {
 			configUpdates["paused"] = *req.Paused

@@ -45,14 +45,16 @@ type Config struct {
 	LogsQueueMax                   int
 	LogsAppRatePerSecond           int
 	// InternalLogRetentionDays and InternalLogMaxStorageMB bound Core's own recorded log lines.
-	InternalLogRetentionDays     int
-	InternalLogMaxStorageMB      int
-	DeadManURL                   string
-	RegisterRateLimitPerMinute   int
-	LoginRateLimitAttempts       int
-	LoginRateLimitWindowSecs     int
-	AlertCooldownSeconds         int
-	AlertRecoveryNotifications   bool
+	InternalLogRetentionDays   int
+	InternalLogMaxStorageMB    int
+	DeadManURL                 string
+	RegisterRateLimitPerMinute int
+	LoginRateLimitAttempts     int
+	LoginRateLimitWindowSecs   int
+	AlertCooldownSeconds       int
+	AlertRecoveryNotifications bool
+	// NodeFailAfterEnforce makes Core wait for a Node monitor's fail_after failures before opening an incident.
+	NodeFailAfterEnforce         bool
 	AlertTLSExpiryDays           int
 	PublicStatusMailEnabled      bool
 	PublicStatusMailHost         string
@@ -125,6 +127,7 @@ func Load() *Config {
 		LoginRateLimitWindowSecs:       getEnvInt("ORION_LOGIN_RATE_LIMIT_WINDOW_SECONDS", 60),
 		AlertCooldownSeconds:           getEnvInt("ORION_ALERT_COOLDOWN_SECONDS", 300),
 		AlertRecoveryNotifications:     getEnvBool("ORION_ALERT_RECOVERY_NOTIFICATIONS", true),
+		NodeFailAfterEnforce:           getEnvBool("ORION_NODE_FAIL_AFTER_ENFORCE", true),
 		AlertTLSExpiryDays:             getEnvInt("ORION_ALERT_TLS_EXPIRY_DAYS", 14),
 		PublicStatusMailEnabled:        getEnvBool("ORION_PUBLIC_STATUS_MAIL_ENABLED", false),
 		PublicStatusMailHost:           getEnv("ORION_PUBLIC_STATUS_MAIL_HOST", ""),

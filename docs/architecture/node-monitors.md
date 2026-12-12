@@ -200,3 +200,13 @@ classDiagram
 ```
 
 Successful checks generally place details under `metrics`. Failed checks place structured details under `error` when available. Core stores metrics or error JSON in `monitor_reports.payload`.
+
+## Incidents and alerts per monitor
+
+Every monitor (Core-owned or a Console-managed server monitor) has two switches, `auto_incident` and
+`auto_alert`, both on by default. After a failure is confirmed, Core opens an incident when `auto_incident`
+is on and queues alert messages for it when `auto_alert` is on. An alert needs an incident. For a server
+monitor, "confirmed" means `fail_after` consecutive failed reports, counted by Core. A server carries the
+defaults for monitors created on it later, and every server starts with a `Disk /` monitor. The wire details
+are in [Node and Core contract](../node-core-contract.md).
+

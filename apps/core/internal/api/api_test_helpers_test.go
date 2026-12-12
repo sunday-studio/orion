@@ -336,3 +336,8 @@ func decodeResponse(t *testing.T, response *httptest.ResponseRecorder, target in
 		t.Fatalf("decode response %q: %v", response.Body.String(), err)
 	}
 }
+
+// dropDefaultDiskMonitor removes the "Disk /" definition every new server gets, for tests that count definitions.
+func dropDefaultDiskMonitor(server *Server, nodeID string) {
+	server.db.Where("node_id = ? AND created_by = ?", nodeID, "system:default").Delete(&db.NodeMonitorDefinition{})
+}

@@ -25,11 +25,13 @@ type Overview struct {
 	OngoingIncidentCount int
 	HealthIssueCount     int
 	FirstRun             OverviewFirstRun
-	NeedsYou             *OverviewIncident
-	Ongoing              []OverviewIncident
-	Recent               []OverviewIncident
-	Stats                OverviewStats
-	Services             []OverviewService
+	// NoAlertChannel is true when monitors are set to send alerts but no alert channel is enabled, so those alerts go nowhere.
+	NoAlertChannel bool
+	NeedsYou       *OverviewIncident
+	Ongoing        []OverviewIncident
+	Recent         []OverviewIncident
+	Stats          OverviewStats
+	Services       []OverviewService
 }
 
 type OverviewFirstRun struct{ HasServers, HasMonitors, HasApps, HasAlertChannels bool }
@@ -94,6 +96,7 @@ func (b *OverviewBuilder) Build(now time.Time) (*Overview, error) {
 			userMonitors++
 		}
 	}
+	o.NoAlertChannel = b.alertsHaveNowhereToGo()
 	o.FirstRun = OverviewFirstRun{HasServers: len(nodes) > 0, HasMonitors: userMonitors > 0, HasApps: apps > 0, HasAlertChannels: channels > 0}
 
 	// Stats from cached computed health (kept fresh by the Worker), so Overview stays cheap.
@@ -260,4 +263,19 @@ func overviewStatus(h string) string {
 	default:
 		return "unknown"
 	}
+}
+
+// alertsHaveNowhereToGo reports whether some monitor sends alerts while no alert channel is enabled.
+func (b *OverviewBuilder) alertsHaveNowhereToGo() bool {
+	var enabled int64
+	b.db.Model(&db.AlertChannel{}).Where("enabled = ?", true).Count(&enabled)
+	if enabled > 0 {
+		return false
+	}
+	var alerting int64
+	b.db.Model(&db.NodeMonitorDefinition{}).Where("auto_alert = ?", true).Count(&alerting)
+	if alerting == 0 {
+		b.db.Model(&db.CoreMonitorConfig{}).Where("auto_alert = ?", true).Count(&alerting)
+	}
+	return alerting > 0
 }

@@ -56,6 +56,7 @@ func TestAcceptTakesAnIntervalAndFailAfter(t *testing.T) {
 func TestMonitorDefinitionTimingCanBeChangedOneByOneOrInBulk(t *testing.T) {
 	server := setupTestServer(t)
 	node := registerTestNode(t, server)
+	dropDefaultDiskMonitor(server, node.Data.NodeID)
 	id := node.Data.NodeID
 	base := "/v1/nodes/" + id + "/monitor-definitions"
 	for _, name := range []string{"a", "b"} {

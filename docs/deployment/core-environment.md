@@ -60,6 +60,7 @@ The three must be set together. With `ORION_REQUIRE_FRONTEND_AUTH=true` (the Com
 | `ORION_ALERT_ALLOW_PRIVATE_WEBHOOKS` | `false` | both | Let webhook alerts reach LAN or loopback receivers such as ntfy or Home Assistant. |
 | `ORION_ALERT_COOLDOWN_SECONDS` | `300` | Worker | Minimum gap between repeats of the same alert for one incident. A rule can override it. |
 | `ORION_ALERT_RECOVERY_NOTIFICATIONS` | `true` | Worker | Also notify when an incident resolves. |
+| `ORION_NODE_FAIL_AFTER_ENFORCE` | `true` | Worker | Wait for a Node monitor's `fail_after` failed checks in a row before opening an incident. Set `false` to open an incident on the first failure, as before 0.6. |
 | `ORION_ALERT_TLS_EXPIRY_DAYS` | `14` | Worker | Warn this many days before a certificate expires. |
 | `ORION_ALERT_SMTP_HOST` | empty | both | SMTP server for email alert channels. Email alerts stay off until it is set. |
 | `ORION_ALERT_SMTP_PORT` | `587` | both | SMTP port. |

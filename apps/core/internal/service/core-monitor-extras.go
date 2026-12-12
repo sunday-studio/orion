@@ -101,6 +101,7 @@ func (s *CoreMonitorManagementService) cloneAs(source *CoreManagedMonitorRecord,
 		Name: name, Description: source.Monitor.Description, Type: source.Monitor.Type, Kind: source.Config.Kind, Config: config, SecretRefs: secrets,
 		IntervalSeconds: source.Config.IntervalSeconds, TimeoutSeconds: source.Config.TimeoutSeconds, ConfirmationPeriodSeconds: source.Config.ConfirmationPeriodSeconds,
 		ConfirmationCheckCount: source.Config.ConfirmationCheckCount, RecoveryPeriodSeconds: source.Config.RecoveryPeriodSeconds, RunbookURL: source.Monitor.RunbookURL,
+		AutoIncident: &source.Config.AutoIncident, AutoAlert: &source.Config.AutoAlert,
 	})
 }
 

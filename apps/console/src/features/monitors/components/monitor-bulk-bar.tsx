@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, ConfirmDialog, FloatingBar, useToast } from "@/design-system";
-import { MonitorIntervalDialog } from "./monitor-interval-dialog";
+import { type BulkAlerting, MonitorIntervalDialog } from "./monitor-interval-dialog";
 import {
   type ApiBulkMonitorRequest,
   bulkUpdateNodeMonitorDefinitions,
@@ -44,7 +44,7 @@ export const MonitorBulkBar = ({
   const nodeMonitors = ids.filter((id) => nodeIds[id]);
 
   // Node monitors managed by Orion have a definition; change them one server at a time.
-  const changeTiming = async (interval: number, failAfter?: number) => {
+  const changeTiming = async (interval: number, failAfter?: number, alerting?: BulkAlerting) => {
     setApplying(true);
     let changed = 0;
     let failed = 0;
@@ -62,6 +62,7 @@ export const MonitorBulkBar = ({
           ids: definitionIds,
           interval_seconds: interval,
           ...(failAfter ? { fail_after: failAfter } : {}),
+          ...alerting,
         });
         changed += definitionIds.length;
         void queryClient.invalidateQueries({
@@ -185,7 +186,9 @@ export const MonitorBulkBar = ({
         count={nodeMonitors.length}
         pending={applying}
         onOpenChange={setTiming}
-        onApply={(interval, failAfter) => void changeTiming(interval, failAfter)}
+        onApply={(interval, failAfter, alerting) =>
+          void changeTiming(interval, failAfter, alerting)
+        }
       />
       <ConfirmDialog
         open={confirmDelete}

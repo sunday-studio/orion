@@ -309,6 +309,7 @@ func TestMigrateRepairsLegacyNodeReportMetadataColumns(t *testing.T) {
 			reporting_interval_seconds INTEGER DEFAULT 60,
 			maintenance_mode BOOLEAN DEFAULT 0,
 			created_at DATETIME,
+			deleted_at DATETIME,
 			last_seen DATETIME
 		);
 		CREATE TABLE agent_reports (

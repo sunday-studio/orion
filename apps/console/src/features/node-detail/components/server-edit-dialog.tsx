@@ -12,6 +12,8 @@ import {
   Input,
   Textarea,
 } from "@/design-system";
+import { DEFAULT_ALERTING } from "@/features/monitors/components/alerting-model";
+import { AlertingSwitches } from "@/features/monitors/components/alerting-switches";
 import type { ServerRow } from "@/features/nodes/server-format";
 import { getGetNodeQueryKey, getGetNodesQueryKey, useUpdateNode } from "@/orion-sdk";
 
@@ -29,6 +31,7 @@ export const ServerEditDialog = ({ open, node, onOpenChange, onRemove }: Props) 
   const [labels, setLabels] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
   const [notes, setNotes] = useState("");
+  const [alerting, setAlerting] = useState(DEFAULT_ALERTING);
   const [error, setError] = useState<string>();
   const queryClient = useQueryClient();
   const update = useUpdateNode();
@@ -38,6 +41,10 @@ export const ServerEditDialog = ({ open, node, onOpenChange, onRemove }: Props) 
     setName(node.name ?? "");
     setLabels(node.labels ?? []);
     setNotes(node.notes ?? "");
+    setAlerting({
+      autoIncident: node.default_auto_incident !== false,
+      autoAlert: node.default_auto_alert !== false,
+    });
     setDraft("");
     setError(undefined);
     // Seed once per open: a background refetch must not overwrite what is being typed.
@@ -68,7 +75,16 @@ export const ServerEditDialog = ({ open, node, onOpenChange, onRemove }: Props) 
             event.preventDefault();
             setError(undefined);
             update.mutate(
-              { id: node.id ?? "", data: { name: name.trim(), labels, notes: notes.trim() } },
+              {
+                id: node.id ?? "",
+                data: {
+                  name: name.trim(),
+                  labels,
+                  notes: notes.trim(),
+                  default_auto_incident: alerting.autoIncident,
+                  default_auto_alert: alerting.autoAlert,
+                },
+              },
               {
                 onSuccess: () => {
                   void queryClient.invalidateQueries({
@@ -141,6 +157,13 @@ export const ServerEditDialog = ({ open, node, onOpenChange, onRemove }: Props) 
               onChange={(event) => setNotes(event.target.value)}
             />
           </label>
+          <div className="flex flex-col gap-2 text-[13px] font-medium">
+            Defaults for new monitors on this server
+            <AlertingSwitches value={alerting} onChange={setAlerting} />
+            <span className="text-xs font-normal text-quiet">
+              Copied onto monitors you add later. Existing monitors keep their own settings.
+            </span>
+          </div>
           {error && <Callout tone="warn">{error}</Callout>}
           <DialogFooter className="sm:justify-between">
             <Button type="button" variant="destructive" onClick={onRemove}>

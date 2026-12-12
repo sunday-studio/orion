@@ -169,6 +169,10 @@ func (s *NodeService) createNewNode(req *RegisterRequest) (*RegisterResponse, er
 		return nil, err
 	}
 
+	// The Create above filled the column defaults (both switches on), which is what a new server starts with.
+	node.DefaultAutoIncident, node.DefaultAutoAlert = true, true
+	ensureDefaultDiskMonitor(s.db, s.logger, node)
+
 	s.logger.Info("New node registered", "machine_id", req.MachineId, "node_id", node.ID, "name", node.Name)
 
 	return &RegisterResponse{

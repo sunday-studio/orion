@@ -141,15 +141,18 @@ type EnrollmentSession struct {
 // NodeMonitorDefinition is a check the operator configured in the Console for the node to run
 // ("Node monitor" setup). The node pulls its definitions and reports under the same name.
 type NodeMonitorDefinition struct {
-	ID              string    `gorm:"primaryKey"`
-	NodeID          string    `gorm:"not null;uniqueIndex:idx_node_monitor_definitions_name"`
-	Name            string    `gorm:"not null;uniqueIndex:idx_node_monitor_definitions_name"`
-	CheckType       string    `gorm:"not null"` // disk | memory | process | port
-	Params          string    `gorm:"type:text;not null;default:'{}'"`
-	IntervalSeconds int       `gorm:"not null;default:30"`
-	FailAfter       int       `gorm:"not null;default:3"`
-	CreatedBy       string    `gorm:"not null;default:''"`
-	CreatedAt       time.Time `gorm:"not null"`
+	ID              string `gorm:"primaryKey"`
+	NodeID          string `gorm:"not null;uniqueIndex:idx_node_monitor_definitions_name"`
+	Name            string `gorm:"not null;uniqueIndex:idx_node_monitor_definitions_name"`
+	CheckType       string `gorm:"not null"` // disk | memory | process | port
+	Params          string `gorm:"type:text;not null;default:'{}'"`
+	IntervalSeconds int    `gorm:"not null;default:30"`
+	FailAfter       int    `gorm:"not null;default:3"`
+	// AutoIncident opens an incident after FailAfter failures; AutoAlert sends an alert for it (needs AutoIncident).
+	AutoIncident bool      `gorm:"not null;default:true"`
+	AutoAlert    bool      `gorm:"not null;default:true"`
+	CreatedBy    string    `gorm:"not null;default:''"`
+	CreatedAt    time.Time `gorm:"not null"`
 	// DeliveredAt is when the node first pulled this definition; FailureReason is why the node
 	// could not run it (verbatim from the node), empty when it can.
 	DeliveredAt   *time.Time
