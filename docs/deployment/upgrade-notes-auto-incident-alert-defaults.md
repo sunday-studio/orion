@@ -16,7 +16,7 @@ monitor. Core has one migration (`000063`). The Node has no change.
   the card said "Fail after 3". Core now waits for that many failed reports in a row (an up report resets the
   count). After the upgrade, existing server monitors with a fail-after above 1 open their incident later than
   before: by `(fail_after - 1)` check intervals. To keep the old behaviour for one release, set
-  `ORION_NODE_FAIL_AFTER_ENFORCE=false` on Core. Monitors declared in a Node's own config file have no
+  `ORION_NODE_FAIL_AFTER_ENFORCE=false` on the API container (that is where Node reports are processed; set it on the Worker too). Monitors declared in a Node's own config file have no
   definition in Core and still open on the first failure.
 - **Default disk monitor.** The migration adds a `Disk /` monitor (90 percent, every 60 seconds, fail after 3)
   to every existing server that has no disk monitor and no monitor named `Disk /`. On macOS it watches

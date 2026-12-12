@@ -29,7 +29,9 @@ func (s *IncidentService) SweepSilentNodes(now time.Time) (int, error) {
 	var nodes []db.Node
 	if err := s.db.
 		Where("token_revoked_at IS NULL AND machine_id <> ?", coreOwnerMachineID).
-		Where(`NOT EXISTS (SELECT 1 FROM monitors m WHERE m.node_id = nodes.id AND m.lifecycle = 'active' AND m.id NOT LIKE ?)`, nodeOfflineMonitorPrefix+"%").
+		Where(`NOT EXISTS (SELECT 1 FROM monitors m WHERE m.node_id = nodes.id AND m.lifecycle = 'active' AND m.id NOT LIKE ?
+			AND NOT EXISTS (SELECT 1 FROM core_monitor_configs c WHERE c.monitor_id = m.id AND c.auto_incident = 0)
+			AND NOT EXISTS (SELECT 1 FROM node_monitor_definitions d WHERE d.node_id = m.node_id AND d.name = m.name AND d.auto_incident = 0))`, nodeOfflineMonitorPrefix+"%").
 		Find(&nodes).Error; err != nil {
 		return 0, err
 	}

@@ -272,10 +272,17 @@ func (b *OverviewBuilder) alertsHaveNowhereToGo() bool {
 	if enabled > 0 {
 		return false
 	}
+	// Only live servers and unpaused monitors count: a revoked or removed server never alerts.
 	var alerting int64
-	b.db.Model(&db.NodeMonitorDefinition{}).Where("auto_alert = ?", true).Count(&alerting)
+	b.db.Model(&db.NodeMonitorDefinition{}).
+		Joins("JOIN nodes ON nodes.id = node_monitor_definitions.node_id").
+		Where("node_monitor_definitions.auto_alert = ? AND nodes.token_revoked_at IS NULL AND (nodes.deleted_at IS NULL OR nodes.deleted_at = ? OR nodes.deleted_at < ?)", true, time.Time{}, time.Date(2, 1, 1, 0, 0, 0, 0, time.UTC)).
+		Count(&alerting)
 	if alerting == 0 {
-		b.db.Model(&db.CoreMonitorConfig{}).Where("auto_alert = ?", true).Count(&alerting)
+		b.db.Model(&db.CoreMonitorConfig{}).
+			Joins("JOIN monitors ON monitors.id = core_monitor_configs.monitor_id").
+			Where("core_monitor_configs.auto_alert = ? AND core_monitor_configs.paused = ? AND monitors.lifecycle = ?", true, false, "active").
+			Count(&alerting)
 	}
 	return alerting > 0
 }

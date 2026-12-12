@@ -219,3 +219,42 @@ func TestNewServerDefaultsAreCopiedOntoNewMonitors(t *testing.T) {
 		t.Fatal("a default alert without a default incident must be rejected")
 	}
 }
+
+func TestNodeOfflineStillOpensWhenTheOnlyMonitorHasIncidentsOff(t *testing.T) {
+	database, _, monitor := autoFixture(t, 1, false, false)
+	database.Model(&db.Node{}).Where("id = ?", monitor.NodeID).Update("last_seen", time.Now().UTC().Add(-2*time.Hour))
+	svc := NewIncidentService(database, utils.NewLogger(), &config.Config{})
+	n, err := svc.SweepSilentNodes(time.Now().UTC())
+	if err != nil || n != 1 {
+		t.Fatalf("SweepSilentNodes = %d, %v, want the dead server flagged", n, err)
+	}
+}
+
+func TestNodeOfflineIsLeftToMonitorsThatOpenIncidents(t *testing.T) {
+	database, _, monitor := autoFixture(t, 1, true, true)
+	database.Model(&db.Node{}).Where("id = ?", monitor.NodeID).Update("last_seen", time.Now().UTC().Add(-2*time.Hour))
+	svc := NewIncidentService(database, utils.NewLogger(), &config.Config{})
+	if n, err := svc.SweepSilentNodes(time.Now().UTC()); err != nil || n != 0 {
+		t.Fatalf("SweepSilentNodes = %d, %v, want 0 while a monitor covers the server", n, err)
+	}
+}
+
+func TestNoAlertChannelIgnoresRevokedServersAndPausedMonitors(t *testing.T) {
+	database := setupAlertServiceDatabase(t)
+	builder := NewOverviewBuilder(database, utils.NewLogger(), nil)
+	now := time.Now().UTC()
+	database.Create(&db.Node{ID: "n1", MachineId: "m1", Name: "h", OS: "linux", Arch: "amd64", Token: "t", TokenRevokedAt: &now, DefaultAutoIncident: true, DefaultAutoAlert: true})
+	database.Create(&db.NodeMonitorDefinition{ID: "d1", NodeID: "n1", Name: "Disk /", CheckType: "disk", Params: "{}", IntervalSeconds: 60, FailAfter: 3, CreatedAt: now})
+	if builder.alertsHaveNowhereToGo() {
+		t.Fatal("a revoked server must not trigger the banner")
+	}
+	database.Create(&db.Monitor{ID: "mc", NodeID: "n1", Name: "site", Type: "http", Lifecycle: "active", Health: "up"})
+	database.Create(&db.CoreMonitorConfig{MonitorID: "mc", Kind: "http", Paused: true, NextRunAt: now})
+	if builder.alertsHaveNowhereToGo() {
+		t.Fatal("a paused monitor must not trigger the banner")
+	}
+	database.Model(&db.CoreMonitorConfig{}).Where("monitor_id = ?", "mc").Update("paused", false)
+	if !builder.alertsHaveNowhereToGo() {
+		t.Fatal("an unpaused alerting monitor with no channel must trigger the banner")
+	}
+}
