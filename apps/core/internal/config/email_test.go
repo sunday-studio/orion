@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 )
 
 func TestEmailPrecedenceEnvironmentOverSettingsAndKeyFile(t *testing.T) {
@@ -39,7 +40,7 @@ func TestResendKeyLoadsFromFileAndEnvironment(t *testing.T) {
 }
 
 func TestStatusMailValidationWithResend(t *testing.T) {
-	base := Config{CoreWorkerHeartbeatSeconds: 15, CoreWorkerStaleSeconds: 60, DataLifecycleSchedulerSeconds: 3600, PublicStatusMailEnabled: true,
+	base := Config{CoreWorkerHeartbeatSeconds: 15, CoreWorkerStaleSeconds: 60, DataLifecycleSchedulerSeconds: 3600, AlertMaxRepeats: 3, AlertRepeatInterval: time.Hour, PublicStatusMailEnabled: true,
 		PublicStatusURLOrigin: "https://status.example.com", PublicStatusSubscriberSecret: "s"}
 	resend := base
 	resend.ResendAPIKey, resend.EmailFrom = "re_x", "a@example.com"

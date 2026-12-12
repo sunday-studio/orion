@@ -18,6 +18,9 @@ var ResendEndpoint = "https://api.resend.com/emails"
 // resendMinInterval spaces sends from this process. Resend allows 10 requests a second per team by default.
 var resendMinInterval = 120 * time.Millisecond
 
+// resendMaxWait bounds how long a send queues behind earlier sends; a flood fails fast instead of stalling alert mail.
+var resendMaxWait = 20 * time.Second
+
 var resendGate struct {
 	mu   sync.Mutex
 	next time.Time
@@ -41,12 +44,18 @@ type resendRequest struct {
 	Headers map[string]string `json:"headers,omitempty"`
 }
 
+var errResendQueueFull = errors.New("resend send queue is full")
+
 func waitForResendSlot(ctx context.Context) error {
 	resendGate.mu.Lock()
 	now := time.Now()
 	slot := resendGate.next
 	if slot.Before(now) {
 		slot = now
+	}
+	if slot.Sub(now) > resendMaxWait {
+		resendGate.mu.Unlock()
+		return errResendQueueFull
 	}
 	resendGate.next = slot.Add(resendMinInterval)
 	resendGate.mu.Unlock()
@@ -70,6 +79,9 @@ func (r *Resend) Send(ctx context.Context, m Message) (string, error) {
 		return "", &SendError{Message: "could not encode the message"}
 	}
 	if err := waitForResendSlot(ctx); err != nil {
+		if errors.Is(err, errResendQueueFull) {
+			return "", &SendError{Retryable: true, Message: "too many emails are queued to send; try again shortly"}
+		}
 		return "", &SendError{Retryable: true, Message: "cancelled while waiting to send"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)

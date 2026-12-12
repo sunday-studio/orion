@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// EmailSettings is the email setup. Resend is the default transport; the Resend API key is never returned, only a mask.
+// EmailSettings is the email setup. Resend is the default transport; the Resend API key is never returned, only a mask (and no mask at all for API-token callers).
 type EmailSettings struct {
 	// Provider is the transport in use: resend, smtp (legacy fallback) or off.
 	Provider string `json:"provider" enums:"resend,smtp,off"`
@@ -47,9 +47,13 @@ type EmailTestResult struct {
 	MessageID string `json:"message_id" example:"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"`
 }
 
-func (s *Server) emailSettingsResponse() EmailSettings {
+func (s *Server) emailSettingsResponse(c *gin.Context) EmailSettings {
 	email := s.cfg.Email()
-	out := EmailSettings{Provider: email.Provider, KeyConfigured: email.APIKey != "", KeyMask: service.MaskEmailKey(email.APIKey), KeySource: email.KeySource,
+	mask := service.MaskEmailKey(email.APIKey)
+	if isAPITokenCaller(c) {
+		mask = "" // API tokens learn only whether a key is set, never part of it
+	}
+	out := EmailSettings{Provider: email.Provider, KeyConfigured: email.APIKey != "", KeyMask: mask, KeySource: email.KeySource,
 		From: email.From, FromSource: email.FromSource, ReplyTo: email.ReplyTo, SMTPFallback: strings.TrimSpace(s.cfg.AlertSMTPHost) != ""}
 	if addr, err := mail.ParseAddress(email.From); err == nil {
 		if _, domain, ok := strings.Cut(addr.Address, "@"); ok {
@@ -61,12 +65,18 @@ func (s *Server) emailSettingsResponse() EmailSettings {
 
 func (s *Server) getEmailSettingsImpl(c *gin.Context) {
 	s.applyEmailSettings()
-	utils.SuccessResponse(c, http.StatusOK, "Email settings retrieved", s.emailSettingsResponse())
+	utils.SuccessResponse(c, http.StatusOK, "Email settings retrieved", s.emailSettingsResponse(c))
 }
 
 // applyEmailSettings refreshes the saved setup in this process.
+// On a database error the override already applied is kept.
 func (s *Server) applyEmailSettings() {
-	s.cfg.SetEmailOverride(service.LoadEmailOverride(s.db))
+	override, err := service.LoadEmailOverride(s.db, func(msg string) { s.logger.Warn(msg) })
+	if err != nil {
+		s.logger.Warn("Could not refresh the saved email settings; keeping the previous ones", "error", err)
+		return
+	}
+	s.cfg.SetEmailOverride(override)
 }
 
 func (s *Server) updateEmailSettingsImpl(c *gin.Context) {
@@ -117,11 +127,15 @@ func (s *Server) updateEmailSettingsImpl(c *gin.Context) {
 	}
 	s.cfg.SetEmailOverride(saved)
 	s.logger.Info("Email settings changed", "actor", frontendActorID(c), "provider", s.cfg.Email().Provider)
-	utils.SuccessResponse(c, http.StatusOK, "Email settings saved", s.emailSettingsResponse())
+	utils.SuccessResponse(c, http.StatusOK, "Email settings saved", s.emailSettingsResponse(c))
 }
 
 func (s *Server) sendTestEmailImpl(c *gin.Context) {
 	if !s.requireSession(c) {
+		return
+	}
+	if !s.testRunLimiter.Allow("email-test") {
+		utils.ErrorResponse(c, http.StatusTooManyRequests, "Too many test emails; wait a minute", nil)
 		return
 	}
 	var req EmailTestRequest

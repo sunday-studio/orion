@@ -17,7 +17,15 @@ import (
 )
 
 // ensureEmailSecret returns the generated email secret, creating the settings row and the secret on first use.
+// The common case (secret already stored) is a single read.
 func ensureEmailSecret(database *gorm.DB) (string, error) {
+	var current db.InstanceSettings
+	if err := database.Select("email_secret").Where("id = 1").Limit(1).Find(&current).Error; err != nil {
+		return "", err
+	}
+	if current.EmailSecret != "" {
+		return current.EmailSecret, nil
+	}
 	row := db.InstanceSettings{ID: 1, Timezone: "UTC", TimeFormat: "24"}
 	if err := database.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
 		return "", err
@@ -30,7 +38,6 @@ func ensureEmailSecret(database *gorm.DB) (string, error) {
 	if err := database.Model(&db.InstanceSettings{}).Where("id = 1 AND email_secret = ''").Update("email_secret", hex.EncodeToString(raw[:])).Error; err != nil {
 		return "", err
 	}
-	var current db.InstanceSettings
 	if err := database.Select("email_secret").Where("id = 1").First(&current).Error; err != nil {
 		return "", err
 	}
@@ -75,18 +82,27 @@ func decryptEmailKey(secret, enc string) (string, error) {
 }
 
 // LoadEmailOverride reads the email setup saved in Settings. Both processes call it: the API when
-// Settings changes and the Worker on its refresh tick. An unreadable key is dropped, not returned.
-func LoadEmailOverride(database *gorm.DB) config.EmailOverride {
+// Settings changes and the Worker on its refresh tick. A database error is returned so callers keep the
+// override they already applied instead of switching saved mail off. An unreadable saved key is dropped
+// and reported through the warning callback (which receives no secret material); the rest still loads.
+func LoadEmailOverride(database *gorm.DB, warn func(msg string)) (config.EmailOverride, error) {
 	secret, err := ensureEmailSecret(database)
 	if err != nil {
-		return config.EmailOverride{}
+		return config.EmailOverride{}, err
 	}
 	var row db.InstanceSettings
-	if database.Where("id = 1").Limit(1).Find(&row).RowsAffected == 0 {
-		return config.EmailOverride{}
+	res := database.Where("id = 1").Limit(1).Find(&row)
+	if res.Error != nil {
+		return config.EmailOverride{}, res.Error
 	}
-	key, _ := decryptEmailKey(secret, row.EmailResendKeyEnc)
-	return config.EmailOverride{ResendAPIKey: key, From: row.EmailFrom, ReplyTo: row.EmailReplyTo, LinkSecret: secret}
+	if res.RowsAffected == 0 {
+		return config.EmailOverride{}, nil
+	}
+	key, derr := decryptEmailKey(secret, row.EmailResendKeyEnc)
+	if derr != nil && warn != nil {
+		warn("The Resend API key saved in Settings cannot be decrypted and is ignored; enter it again in Settings, Email")
+	}
+	return config.EmailOverride{ResendAPIKey: key, From: row.EmailFrom, ReplyTo: row.EmailReplyTo, LinkSecret: secret}, nil
 }
 
 // EmailSettingsUpdate changes the saved setup; a nil field is left alone and an empty APIKey removes the key.
@@ -123,7 +139,7 @@ func SaveEmailSettings(database *gorm.DB, update EmailSettingsUpdate) (config.Em
 			return config.EmailOverride{}, err
 		}
 	}
-	return LoadEmailOverride(database), nil
+	return LoadEmailOverride(database, nil)
 }
 
 // MaskEmailKey shows a Resend key as re_****abcd; short or empty keys show only the stars.

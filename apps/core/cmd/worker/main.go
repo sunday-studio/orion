@@ -75,7 +75,16 @@ func main() {
 	// The Public Core URL can be changed in Settings while the Worker runs.
 	cfg.SetPublicURLOverride(service.SavedPublicURL(database))
 	// The Resend key and sender saved in Settings are refreshed the same way.
-	cfg.SetEmailOverride(service.LoadEmailOverride(database))
+	refreshEmailOverride := func() {
+		override, err := service.LoadEmailOverride(database, func(msg string) { logger.Warn(msg) })
+		if err != nil {
+			// Keep the override already applied; a busy database must not switch saved mail off.
+			logger.Warn("Could not refresh the saved email settings; keeping the previous ones", "error", err)
+			return
+		}
+		cfg.SetEmailOverride(override)
+	}
+	refreshEmailOverride()
 	go func() {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
@@ -85,7 +94,7 @@ func main() {
 				return
 			case <-ticker.C:
 				cfg.SetPublicURLOverride(service.SavedPublicURL(database))
-				cfg.SetEmailOverride(service.LoadEmailOverride(database))
+				refreshEmailOverride()
 			}
 		}
 	}()

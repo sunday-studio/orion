@@ -3,6 +3,7 @@ package mail
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -130,5 +131,29 @@ func TestEveryTemplateRendersSubjectHTMLAndText(t *testing.T) {
 	}
 	if strings.ContainsAny(Alert(AlertInput{Title: "a\r\nBcc: x@y.z", OpenedAt: now}).Subject, "\r\n") {
 		t.Fatal("subject allows header injection")
+	}
+}
+
+func TestResendQueueFailsFastWhenBackedUp(t *testing.T) {
+	prevMin, prevMax := resendMinInterval, resendMaxWait
+	resendMinInterval, resendMaxWait = time.Hour, time.Second
+	resendGate.mu.Lock()
+	resendGate.next = time.Time{}
+	resendGate.mu.Unlock()
+	t.Cleanup(func() {
+		resendMinInterval, resendMaxWait = prevMin, prevMax
+		resendGate.mu.Lock()
+		resendGate.next = time.Time{}
+		resendGate.mu.Unlock()
+	})
+	if err := waitForResendSlot(context.Background()); err != nil {
+		t.Fatalf("first slot: %v", err)
+	}
+	start := time.Now()
+	if err := waitForResendSlot(context.Background()); !errors.Is(err, errResendQueueFull) {
+		t.Fatalf("second slot err = %v, want queue full", err)
+	}
+	if time.Since(start) > 500*time.Millisecond {
+		t.Fatal("a backed-up queue must not block")
 	}
 }

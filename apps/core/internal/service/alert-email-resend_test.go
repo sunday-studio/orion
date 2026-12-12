@@ -170,7 +170,7 @@ func TestSavedEmailKeyIsEncryptedAndSharedWithTheWorker(t *testing.T) {
 	if strings.Contains(row.EmailResendKeyEnc, testResendKey) || row.EmailResendKeyEnc == "" {
 		t.Fatal("key stored in plaintext")
 	}
-	again := LoadEmailOverride(database) // the Worker's refresh
+	again, _ := LoadEmailOverride(database, nil) // the Workers refresh
 	if again.ResendAPIKey != testResendKey || again.LinkSecret != saved.LinkSecret {
 		t.Fatalf("worker view = %+v", again)
 	}

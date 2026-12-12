@@ -90,7 +90,7 @@ threshold is the confirmation).
 
 ## Data model, migration, API, OpenAPI
 
-- No new table. Migration `0000NN_log_silence_alert.up.sql` (next number at implementation time):
+- No new table. Migration `000064_log_silence_alert.up.sql`:
   `log_alert_rules.silence_seconds INTEGER NOT NULL DEFAULT 0` (or reuse `window_seconds`; recommend
   reuse and only widen validation), plus `last_state_change_at` if the UI wants "silent since". Optional
   unique partial index `(app_id) WHERE mode='silence'`.

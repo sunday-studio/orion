@@ -30,7 +30,9 @@ func sendAlertEmailResend(cfg *config.Config, message AlertEmailMessage) (string
 	if err != nil {
 		return "", err
 	}
-	return (&mailer.Resend{APIKey: email.APIKey}).Send(context.Background(), msg)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	return (&mailer.Resend{APIKey: email.APIKey}).Send(ctx, msg)
 }
 
 // SendEmailTest sends the email-test template to one address, for Settings, Email. It returns the

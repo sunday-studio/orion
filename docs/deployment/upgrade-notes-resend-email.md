@@ -10,7 +10,7 @@ status page subscriptions, incident updates and maintenance notices.
 - Existing installs keep working with no change. If you use `ORION_ALERT_SMTP_*` or `ORION_PUBLIC_STATUS_MAIL_*`,
   those keep sending over SMTP until a Resend key is set; from then on Resend is used. Mail is now multipart
   (HTML plus text) on both transports.
-- Migration `000063` adds four columns to `instance_settings` (sender, reply-to, the encrypted key and a generated
+- Migration `000065` adds four columns to `instance_settings` (sender, reply-to, the encrypted key and a generated
   secret). It runs on start; nothing else changes.
 - The email link-signing secret no longer has to be set. When neither `ORION_ALERT_EMAIL_SECRET` nor
   `ORION_JWT_SECRET` is set, Core generates one and keeps it in its database for both the API and the Worker.
