@@ -165,7 +165,7 @@ flowchart TD
 Supported internal alert destinations:
 
 - generic webhook;
-- email, to recipients who confirmed their address through a signed link (needs `ORION_ALERT_SMTP_*`, see [Core environment variables](../deployment/core-environment.md)).
+- email, to recipients who confirmed their address through a signed link (sent through Resend when a key is set in Settings or `ORION_RESEND_API_KEY`, otherwise through `ORION_ALERT_SMTP_*`; see [Core environment variables](../deployment/core-environment.md)).
 
 Configured behavior:
 
