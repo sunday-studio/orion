@@ -11,7 +11,10 @@ export type SettingsSection = "general" | "email" | "lifecycle" | "security" | "
 
 const COPY: Record<SettingsSection, { title: string; description: string }> = {
   general: { title: "General", description: "Instance name, public URL and time." },
-  email: { title: "Email", description: "Resend API key and sender for alert and status page mail." },
+  email: {
+    title: "Email",
+    description: "Resend API key and sender for alert and status page mail.",
+  },
   lifecycle: {
     title: "Data lifecycle",
     description: "How long Core keeps reports and logs before archiving them.",
