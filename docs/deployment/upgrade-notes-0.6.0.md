@@ -43,11 +43,21 @@ Read this list before you upgrade. Everything else in these notes is new and opt
 8. **A server that goes silent still raises an offline incident**, even when a monitor on it has incidents
    turned off.
 9. **Webhook error logs no longer include URL paths or query strings.**
+10. **Console sessions now last 7 days by default** (`ORION_SESSION_HOURS` default 168, was 12). An
+    `ORION_SESSION_HOURS` already set in your `.env` or compose file still wins, so set it back to `12` if you
+    want the old length. Sessions are signed tokens and cannot be revoked server-side; to force everyone to sign
+    in again, change `ORION_ADMIN_PASSWORD` or `ORION_JWT_SECRET` and restart. The "session expired" notice on
+    the sign-in page is gone: an expired session simply returns to sign-in.
 
 Existing monitors migrate with both new switches ("Create an incident", "Send an alert") on, which is what they
 did before, so no page is dropped.
 
 ## What is new
+
+### Console fixes
+
+- The "What to check" card on a stale server now links to the correct health URL (`/health`, not `/v1/health`).
+- Console session length and sign-out: see behaviour change 10.
 
 ### Backups no longer fight each other or fill the disk
 
@@ -130,6 +140,7 @@ on both. See [Core environment variables](core-environment.md) for the full tabl
 
 | Variable | Default | Reads it | Purpose |
 |---|---|---|---|
+| `ORION_SESSION_HOURS` | `168` (was `12`) | API | Console sign-in length in hours. A value already set in `.env` still wins. |
 | `ORION_MIGRATION_BACKUPS_KEEP` | `1` | API and Worker | Pre-migration copies of `orion.db` kept; `0` turns them off. |
 | `ORION_DISK_WARN_PERCENT` | `80` | API | Used percentage at which "Core storage" is Degraded; `0` disables. |
 | `ORION_DISK_CRITICAL_PERCENT` | `90` | API | Used percentage at which it is Down; must exceed the warn level; `0` disables. |

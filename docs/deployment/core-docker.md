@@ -76,7 +76,7 @@ ORION_PUBLIC_STATUS_URL_ORIGIN=https://status.example.com
 ORION_PUBLIC_STATUS_SUBSCRIBER_SECRET=replace-with-a-long-random-secret
 ```
 
-Console sessions last `ORION_SESSION_HOURS` hours (default 168, 7 days). The Public Core URL, time zone and registration token can also be changed in Settings; a value saved there wins over `ORION_PUBLIC_URL` and `ORION_ENROLLMENT_TOKEN`. Internal log retention is `ORION_INTERNAL_LOG_RETENTION_DAYS` (7) and `ORION_INTERNAL_LOG_MAX_STORAGE_MB` (200).
+Console sessions last `ORION_SESSION_HOURS` hours (default 168, 7 days). Sessions cannot be revoked server-side; change `ORION_ADMIN_PASSWORD` or `ORION_JWT_SECRET` to sign everyone out. The Public Core URL, time zone and registration token can also be changed in Settings; a value saved there wins over `ORION_PUBLIC_URL` and `ORION_ENROLLMENT_TOKEN`. Internal log retention is `ORION_INTERNAL_LOG_RETENTION_DAYS` (7) and `ORION_INTERNAL_LOG_MAX_STORAGE_MB` (200).
 
 Custom status page domains: operators point their domain at `ORION_STATUS_PAGES_CNAME_TARGET` (defaults
 to the host of `ORION_PUBLIC_STATUS_URL_ORIGIN`, then `ORION_PUBLIC_URL`). The record type depends on that

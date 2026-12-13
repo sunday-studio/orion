@@ -23,6 +23,7 @@ The design records are [auto-incident-alert-defaults-plan.md](../plans/auto-inci
 - **Automatic incident and alert switches.** "Create an incident" and "Send an alert" on every monitor, both on by default, with server-level defaults for new monitors; alerts off records one suppressed delivery row for opening and recovery. Fail after is enforced for Console-managed server monitors (`ORION_NODE_FAIL_AFTER_ENFORCE=false` keeps the old behaviour for a release). Every new server gets `Disk /` (90 percent, every 60 seconds, fail after 3), and migration 000063 adds it to existing servers without a disk monitor. A silent server still raises its offline incident when a monitor has incidents off. The Console shows a banner when monitors send alerts and no channel is enabled.
 - **Log silence alert.** One opt-in rule per app, 5 minutes to 7 days, from the Alerts tab or `GET|PUT /v1/apps/{id}/silence-alert`. It reads the app's last-ingest time, recovers when logs resume and gives one threshold of grace after enabling or a purge. Migration 000064 adds the unique index; the generic `PATCH /v1/logs/alerts/{id}` refuses to convert a rule to or from silence. See [Send logs from your apps](../product-logs.md).
 - **Resend email.** Alert mail, alert opt-in, status page confirmation, incident and maintenance mail go through Resend as HTML plus plain text with monochrome built-in templates. A value saved in Settings, Email overrides the `ORION_RESEND_API_KEY`, `ORION_EMAIL_FROM`, `ORION_EMAIL_FROM_NAME` and `ORION_EMAIL_REPLY_TO` defaults, and clearing it falls back to the variable. SMTP keeps working until a Resend key is set. The link secret is generated into the database when neither `ORION_ALERT_EMAIL_SECRET` nor `ORION_JWT_SECRET` is set. A saved key is stored encrypted with a key held in the same database, API tokens never see key masks, the test endpoint is rate limited and Resend sends fail fast after 20 seconds queued. Migrations 000065 and 000066.
+- **Console session and health link.** Console sign-ins last 7 days by default (`ORION_SESSION_HOURS` 168, was 12; a value already in a deployment's `.env` still wins). JWT sessions are not revocable server-side, so changing `ORION_ADMIN_PASSWORD` or `ORION_JWT_SECRET` is how to force sign-out. The "session expired" notice and its `?session=expired` redirect parameter are removed, and the stale-server "What to check" card links to `/health` instead of `/v1/health`. Merged from branch `worktree-agent-acb05bee39f265c6f` (tip `ae4d6a8d`) in a no-fast-forward merge with no conflicts.
 - **Integration.** Migrations were renumbered to 000063 to 000066 (each branch had picked 000063 to 000065), the email settings were hardened, and the unified change notes became [Upgrade notes: 0.6.0](../deployment/upgrade-notes-0.6.0.md).
 - **Release prep.** Pinned Core image defaults moved to 0.6.0 in `deploy/docker-compose.yml`, `deploy/.env.example`, `deploy/scripts/setup-core.sh`, `install-core.mdx` and `getting-started.md`; the contract and environment docs were brought up to date, including the accurate wording about unparsable integer and boolean variables (which silently fall back to defaults, while out-of-range values stop startup).
 
@@ -35,6 +36,7 @@ The design records are [auto-incident-alert-defaults-plan.md](../plans/auto-inci
 - A default `Disk /` monitor for every server, added once to existing servers (D-065).
 - One silence rule per app, with grace after enabling or a purge (D-066).
 - One backup kept by default, serialized by a lockfile (D-067).
+- Console sessions last 7 days by default; forcing sign-out means changing the admin password or JWT secret (D-068).
 - Migration numbering is 000063 auto incident defaults, 000064 log silence, 000065 email settings, 000066 email sender name (D-060).
 
 ## Review verdicts
@@ -50,6 +52,7 @@ Each branch was reviewed by an independent staff engineer pass per `AGENTS.md`, 
 | Resend email | `ed95fe1f` | APPROVED |
 | Integration branch | `4c7f6a42` | APPROVED (independent staff review) |
 | Integration branch final | `63b02d94` | APPROVED (independent staff review) |
+| Console session length and health link (merged branch tip) | `ae4d6a8d` | APPROVED |
 
 The approvals apply to those commits. The follow-up commits for release prep and the review cleanups (console format, a test that API tokens never see email key masks, docs) were made after the final approval and need a fresh review before push or PR creation.
 
