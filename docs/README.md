@@ -14,6 +14,8 @@ This is the map of the documentation in this repository. The public documentatio
 
 - [Deployment guide](deployment/README.md) and [first run checklist](deployment/first-run-checklist.md)
 - [Core Docker deployment](deployment/core-docker.md)
+- [Core environment variables](deployment/core-environment.md)
+- [Upgrade notes: 0.6.0](deployment/upgrade-notes-0.6.0.md): alerting, Core self-monitoring and Resend email
 - [Core security defaults](deployment/core-security-defaults.md)
 - [Install and manage a Node](deployment/node-install-upgrade.md)
 - [Server CLI cheat sheet](deployment/server-cli-cheatsheet.md)

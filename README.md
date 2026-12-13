@@ -112,7 +112,7 @@ The in-repo reference, including deployment details and design notes, has its ow
 | | |
 |---|---|
 | **Start** | [Quickstart](https://orion.thesunday.studio/docs/quickstart/) · [Set up with AI](https://orion.thesunday.studio/docs/ai-setup/) · [Getting started](docs/getting-started.md) · [How Orion works](docs/how-it-works.md) |
-| **Run it** | [Deployment guide](docs/deployment/README.md) · [Core Docker deployment](docs/deployment/core-docker.md) · [Core security defaults](docs/deployment/core-security-defaults.md) · [Install and manage a Node](docs/deployment/node-install-upgrade.md) · [Server CLI cheat sheet](docs/deployment/server-cli-cheatsheet.md) |
+| **Run it** | [Deployment guide](docs/deployment/README.md) · [Core Docker deployment](docs/deployment/core-docker.md) · [Core security defaults](docs/deployment/core-security-defaults.md) · [Core environment](docs/deployment/core-environment.md) · [Upgrade notes 0.6.0](docs/deployment/upgrade-notes-0.6.0.md) · [Install and manage a Node](docs/deployment/node-install-upgrade.md) · [Server CLI cheat sheet](docs/deployment/server-cli-cheatsheet.md) |
 | **Your data** | [Send logs from your apps](docs/product-logs.md) · [SQLite backup and restore](docs/sqlite-backup-restore.md) |
 | **Build** | [Local development](docs/development/local-development.md) · [Architecture](docs/architecture/system-overview.md) · [System design](docs/system-design.md) |
 
