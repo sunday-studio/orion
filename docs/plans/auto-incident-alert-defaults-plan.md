@@ -1,6 +1,6 @@
 # Auto incident and alert defaults plan
 
-Status: proposal, awaiting owner decisions. Design only; no product code changed.
+Status: **done**, implemented and released in 0.6.0 (2026-12-13). Design record; the shipped behaviour, decisions and review verdicts are in [M7: Alerting and email](../milestones/m7-alerting-and-email.md) and the user-facing guide is [upgrade notes 0.6.0](../deployment/upgrade-notes-0.6.0.md). Where this plan and the shipped behaviour differ, the milestone and the notes win. The final design is as planned; the one operator-facing addition is `ORION_NODE_FAIL_AFTER_ENFORCE=false` as an escape hatch (D-064, D-065).
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Resend as the default email system plan
 
-Status: implemented on branch feat/resend-email-default with the recommended answers to the open questions.
+Status: **done**, implemented and released in 0.6.0 (2026-12-13). Design record; the shipped behaviour, decisions and review verdicts are in [M7: Alerting and email](../milestones/m7-alerting-and-email.md) and the user-facing guide is [upgrade notes 0.6.0](../deployment/upgrade-notes-0.6.0.md). Where this plan and the shipped behaviour differ, the milestone and the notes win. One deliberate change: this plan says the environment wins over Settings; as shipped, a value saved in Settings wins over the environment (D-061).
 
 ## Goal
 
