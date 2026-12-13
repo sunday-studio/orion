@@ -121,6 +121,32 @@ func TestEmailSettingsOverrideEnvironmentDefaultsAndStayEditable(t *testing.T) {
 	}
 }
 
+func TestEmailSettingsHideKeyMasksFromAPITokens(t *testing.T) {
+	server, jwt := authedServer(t)
+	server.cfg.ResendAPIKey = testResendKey // environment default, so env_key_mask is also populated
+	if r := bearer(t, server, http.MethodPut, "/v1/settings/email", jwt, gin.H{"resend_api_key": "re_other_key_5678"}); r.Code != http.StatusOK {
+		t.Fatalf("save = %d %s", r.Code, r.Body.String())
+	}
+	tr := bearer(t, server, http.MethodPost, "/v1/settings/api-tokens", jwt, gin.H{"name": "mask-check", "scope": "read"})
+	var created struct {
+		Data struct {
+			Token APITokenCreated `json:"token"`
+		} `json:"data"`
+	}
+	json.Unmarshal(tr.Body.Bytes(), &created)
+	var out struct {
+		Data EmailSettings `json:"data"`
+	}
+	r := bearer(t, server, http.MethodGet, "/v1/settings/email", created.Data.Token.Token, nil)
+	json.Unmarshal(r.Body.Bytes(), &out)
+	if r.Code != http.StatusOK || !out.Data.KeyConfigured || !out.Data.EnvKeyConfigured || out.Data.KeyMask != "" || out.Data.EnvKeyMask != "" {
+		t.Fatalf("API token view = %d %+v", r.Code, out.Data)
+	}
+	if strings.Contains(r.Body.String(), "5678") || strings.Contains(r.Body.String(), "1234") {
+		t.Fatal("API token response leaks a key suffix")
+	}
+}
+
 func TestSendTestEmailThroughResend(t *testing.T) {
 	server, jwt := authedServer(t)
 	var got []map[string]any
