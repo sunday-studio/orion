@@ -35,7 +35,7 @@ const whole = (value?: number) => (typeof value === "number" ? `${Math.round(val
 
 const CHECKS = [
   ["Is the server running?", "Power, network, provider status"],
-  ["Can it reach Core?", `curl -I ${window.location.origin}/v1/health`],
+  ["Can it reach Core?", `curl -I ${window.location.origin}/health`],
   ["Is the Node running?", "systemctl status orion-node"],
   ["Is the token still valid?", "Revoked tokens stop reporting"],
 ] as const;
