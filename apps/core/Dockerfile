@@ -12,7 +12,7 @@ RUN cd apps/console && pnpm generate:api
 RUN cd apps/console && pnpm run build
 
 # Build Go binary and carry frontend dist for runtime serving
-FROM golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS core
+FROM golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS core
 WORKDIR /app
 RUN apk add --no-cache build-base
 COPY apps/core/go.mod apps/core/go.sum apps/core/
@@ -25,8 +25,9 @@ RUN cd apps/core && go build -ldflags "-X orion/core/internal/buildinfo.Version=
 
 # Minimal runtime. Starts as root only long enough to fix ownership of an existing
 # /data volume (see docker-entrypoint.sh), then drops to the unprivileged orion user.
-FROM alpine:3.23@sha256:21f3e19bafab57a9ff7aa9dd571dac72f868370472c10f450cc0416cc1aca553
-RUN apk add --no-cache ca-certificates sqlite su-exec \
+FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates sqlite su-exec \
     && addgroup -S -g 10001 orion \
     && adduser -S -u 10001 -G orion -h /app orion
 WORKDIR /app

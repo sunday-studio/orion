@@ -52,6 +52,10 @@ Read this list before you upgrade. Everything else in these notes is new and opt
 Existing monitors migrate with both new switches ("Create an incident", "Send an alert") on, which is what they
 did before, so no page is dropped.
 
+## Security updates
+
+The 0.6.0 images and Node binaries are built with Go 1.26.12 (from 1.26.11), Core uses `golang.org/x/net` 0.64.0, and the Core image is rebased on a patched Alpine 3.23 (OpenSSL and BusyBox fixes).
+
 ## What is new
 
 ### Console fixes

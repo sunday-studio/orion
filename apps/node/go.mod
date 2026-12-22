@@ -1,6 +1,6 @@
 module orion/node
 
-go 1.26.11
+go 1.26.12
 
 require (
 	charm.land/lipgloss/v2 v2.0.6
